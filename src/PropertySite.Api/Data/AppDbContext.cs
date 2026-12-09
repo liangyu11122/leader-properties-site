@@ -19,6 +19,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<RentalApplication> RentalApplications => Set<RentalApplication>();
     public DbSet<StaffUser> StaffUsers => Set<StaffUser>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<AppSetting> AppSettings => Set<AppSetting>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -43,6 +44,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         });
 
         b.Entity<StaffUser>().HasIndex(u => u.Email).IsUnique();
+        b.Entity<AppSetting>().HasKey(s => s.Key);
         b.Entity<AuditEntry>().HasIndex(a => a.AtUtc);
         b.Entity<ProcessedFile>().HasIndex(f => f.Path).IsUnique();
         b.Entity<OutboxMessage>().HasIndex(m => new { m.Status, m.NextAttemptUtc });

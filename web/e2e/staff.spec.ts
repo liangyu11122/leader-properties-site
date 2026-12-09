@@ -107,6 +107,55 @@ test.describe('staff accounts and roles', () => {
     })
   }
 
+  for (const size of SIZES) {
+    test(`admin opens Settings > Email and it fits the screen - ${size.name}`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await signInAs(page, admin.email)
+      await page.getByRole('region', { name: 'Staff session' }).getByRole('link', { name: 'Settings' }).click()
+      await expect(page).toHaveURL(/\/admin\/settings$/)
+      await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Email', exact: true }).first()).toBeVisible()
+      await expect(page.getByLabel('SMTP server')).toBeVisible()
+      await expect(page.getByLabel('Password')).toHaveValue('')
+
+      // Nothing sticks out of the viewport.
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      expect(overflow).toBeLessThanOrEqual(0)
+      for (const name of ['SMTP server', 'Port', 'From address', 'Default recipient']) {
+        const box = await page.getByLabel(name).first().boundingBox()
+        expect(box!.x).toBeGreaterThanOrEqual(0)
+        expect(box!.x + box!.width, name).toBeLessThanOrEqual(size.width + 0.5)
+      }
+
+      // A bad value is refused field by field and nothing is saved.
+      await page.getByLabel('From address').fill('not-an-address')
+      await page.getByRole('button', { name: 'Save email settings' }).click()
+      await expect(page.getByText('Enter one valid email address.')).toBeVisible()
+
+      // The test email reports what really happened (Pickup mode: saved as a file, not sent).
+      await page.getByRole('button', { name: 'Discard changes' }).click()
+      await page.getByRole('button', { name: 'Send test email' }).click()
+      await expect(page.getByText(/not sent|Saved as a file/i).first()).toBeVisible()
+      const shown = await page.request.get('/api/admin/settings/mail')
+      expect((await shown.text()).toLowerCase()).not.toContain('"password"')
+    })
+  }
+
+  test('agents are turned away from the Settings page and its API', async ({ page }) => {
+    await signInAs(page, agent.email)
+    await expect(page.getByRole('region', { name: 'Staff session' })).toContainText(`Hello ${agent.name}`)
+    await page.goto('/admin/settings')
+    await expect(page).not.toHaveURL(/\/admin/)
+    await expect(page.getByRole('heading', { name: 'Settings' })).toHaveCount(0)
+    expect((await page.request.get('/api/admin/settings/mail')).status()).toBe(403)
+  })
+
+  test('guests are sent to the login page from /admin/settings', async ({ page }) => {
+    await page.goto('/admin/settings')
+    await expect(page).toHaveURL(/\/staff-login$/)
+    expect((await page.request.get('/api/admin/settings/mail')).status()).toBe(401)
+  })
+
   test('guests see no staff bar and are sent to the login page from /admin', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('region', { name: 'Staff session' })).toHaveCount(0)

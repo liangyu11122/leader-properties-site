@@ -24,7 +24,7 @@ public class EnquiryRequest
 
 [ApiController]
 [Route("api")]
-public class EnquiriesController(AppDbContext db, OutboxService outbox, IOptions<MailOptions> mail, AgentDirectory agents, ILogger<EnquiriesController> log) : ControllerBase
+public class EnquiriesController(AppDbContext db, OutboxService outbox, IOptionsMonitor<MailOptions> mail, AgentDirectory agents, ILogger<EnquiriesController> log) : ControllerBase
 {
     [HttpPost("enquiries")]
     public async Task<IActionResult> Create(EnquiryRequest r, CancellationToken ct)
@@ -39,7 +39,7 @@ public class EnquiriesController(AppDbContext db, OutboxService outbox, IOptions
         db.Enquiries.Add(enquiry);
 
         // route to the listing agent (property enquiry) or the named agent, else the agency default address
-        var m = mail.Value;
+        var m = mail.CurrentValue;
         string to = m.DefaultTo;
         string? address = null, agentName = null;
         if (kind == "property" && !string.IsNullOrWhiteSpace(r.PropertyId))

@@ -34,6 +34,9 @@ public class SmtpEmailSender(IOptionsMonitor<MailOptions> options, ILogger<SmtpE
 {
     public string Name => "Smtp";
 
+    /// <summary>Hook for tests (for example to trust a throw-away certificate). Production uses MailKit's normal certificate validation.</summary>
+    protected virtual void Configure(SmtpClient client) { }
+
     public async Task<string> SendAsync(MimeMessage message, CancellationToken ct)
     {
         var o = options.CurrentValue.Smtp;
@@ -45,6 +48,7 @@ public class SmtpEmailSender(IOptionsMonitor<MailOptions> options, ILogger<SmtpE
             _ => SecureSocketOptions.StartTls
         };
         using var client = new SmtpClient { Timeout = Math.Max(5, o.TimeoutSeconds) * 1000 };
+        Configure(client);
         await client.ConnectAsync(o.Host, o.Port, secure, ct);
         await client.AuthenticateAsync(o.Username, o.Password, ct);
         var response = await client.SendAsync(message, ct);

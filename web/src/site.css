@@ -245,6 +245,23 @@
 .account-form { max-width: 28rem; }
 .account-form .hint { margin: 0; font-size: 0.85rem; opacity: 0.75; }
 
+.settings-section { max-width: 60rem; }
+.settings-section h2 { margin-top: 0; }
+.settings-form { display: grid; gap: 1rem; margin-top: 1rem; }
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem 1.25rem; }
+.settings-grid label, .settings-form > label { display: grid; gap: 0.35rem; font-weight: 700; align-content: start; min-width: 0; }
+.settings-grid input, .settings-grid select, .settings-test input { padding: 0.65rem 0.8rem; border: 1px solid var(--stone); border-radius: var(--radius); font: inherit; width: 100%; min-width: 0; background: #fff; }
+.settings-grid .hint { font-weight: 400; font-size: 0.82rem; opacity: 0.75; }
+.settings-grid .has-error input, .settings-grid .has-error select { border-color: #b3261e; }
+.settings-form .check-row { display: flex; gap: 0.6rem; align-items: center; font-weight: 600; }
+.settings-warnings { margin: 1rem 0; padding: 0.75rem 1rem 0.75rem 2rem; border: 1px solid #e0c36a; background: #fff8e1; border-radius: var(--radius); }
+.settings-test { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--stone); }
+.settings-test h3 { margin: 0 0 0.25rem; }
+.settings-history { margin-top: 1.5rem; }
+.settings-history ul { padding-left: 1.2rem; overflow-wrap: anywhere; }
+.link-button { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.settings-page .admin-mail { margin-top: 2.5rem; }
+
 @media (max-width: 920px) {
   .detail-layout { grid-template-columns: 1fr; }
   .detail-agent { position: static; }

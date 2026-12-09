@@ -7,6 +7,7 @@ import { PropertyDetailPage } from './PropertyDetail'
 import { ApplyPage } from './ApplyPage'
 import { SuburbIndex, SuburbPage } from './Suburb'
 import { About, Admin, Privacy, Agents, Contact, StaffLogin, ChangePassword, Setup } from './Pages'
+import { SettingsPage } from './Settings'
 
 export default function App() {
   return (
@@ -30,6 +31,7 @@ export default function App() {
         <Route path="setup" element={<Setup />} />
         <Route path="account/password" element={<ChangePassword />} />
         <Route path="admin" element={<Admin />} />
+        <Route path="admin/settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

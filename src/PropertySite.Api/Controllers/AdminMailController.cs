@@ -16,13 +16,13 @@ public class TestEmailRequest { public string? To { get; set; } }
 [Authorize(Policy = AuthRoles.Policy)]
 [CsrfProtect]
 [Route("api/admin/mail")]
-public class AdminMailController(AppDbContext db, OutboxService outbox, OutboxDispatcher dispatcher, IOptions<MailOptions> mail) : ControllerBase
+public class AdminMailController(AppDbContext db, OutboxService outbox, OutboxDispatcher dispatcher, IOptionsMonitor<MailOptions> mail) : ControllerBase
 {
     /// <summary>Mode, configuration state (never any secret), queue counts and recent messages.</summary>
     [HttpGet]
     public async Task<object> Status(CancellationToken ct)
     {
-        var m = mail.Value;
+        var m = mail.CurrentValue;
         var counts = await db.OutboxMessages.GroupBy(x => x.Status).Select(g => new { g.Key, N = g.Count() }).ToListAsync(ct);
         int Count(string s) => counts.FirstOrDefault(c => c.Key == s)?.N ?? 0;
         return new
@@ -48,7 +48,7 @@ public class AdminMailController(AppDbContext db, OutboxService outbox, OutboxDi
     [HttpPost("test")]
     public async Task<IActionResult> SendTest([FromBody] TestEmailRequest? body, CancellationToken ct)
     {
-        var m = mail.Value;
+        var m = mail.CurrentValue;
         var to = !string.IsNullOrWhiteSpace(body?.To) ? body!.To!.Trim() : (!string.IsNullOrWhiteSpace(m.RedirectAllTo) ? m.RedirectAllTo : m.DefaultTo);
         if (!MimeKit.MailboxAddress.TryParse(to, out _)) return BadRequest(new { error = "Please enter a valid recipient address." });
         var t = MailTemplates.Test(User.Identity?.Name ?? "an administrator");

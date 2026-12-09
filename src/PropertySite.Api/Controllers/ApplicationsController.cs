@@ -39,7 +39,7 @@ public class ApplicationForm
 [ApiController]
 [Route("api/properties/{id:int}/applications")]
 public class ApplicationsController(
-    AppDbContext db, OutboxService outbox, IOptions<MailOptions> mail, IOptions<ApplicationOptions> appOptions,
+    AppDbContext db, OutboxService outbox, IOptionsMonitor<MailOptions> mail, IOptions<ApplicationOptions> appOptions,
     IHttpClientFactory http, ILogger<ApplicationsController> log) : ControllerBase
 {
     private const long BodyLimit = 40L * 1024 * 1024;
@@ -52,7 +52,7 @@ public class ApplicationsController(
     public async Task<IActionResult> Create(int id, [FromForm] ApplicationForm f, CancellationToken ct)
     {
         var opt = appOptions.Value;
-        var m = mail.Value;
+        var m = mail.CurrentValue;
 
         // bots fill the hidden field; pretend it worked and keep nothing
         if (!string.IsNullOrWhiteSpace(f.Website)) return Accepted(new { reference = "APP-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant() });

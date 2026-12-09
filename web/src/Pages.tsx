@@ -113,7 +113,7 @@ export function Contact() {
   )
 }
 
-const when = (s: string | null) => (s ? new Date(s + (s.endsWith('Z') ? '' : 'Z')).toLocaleString('en-AU') : '—')
+export const when = (s: string | null) => (s ? new Date(s + (s.endsWith('Z') ? '' : 'Z')).toLocaleString('en-AU') : '—')
 
 export function StaffLogin() {
   const { ready, isAdmin, isStaff, login } = useAuth()
@@ -233,9 +233,8 @@ export function Setup() {
   )
 }
 
-function MailPanel() {
+export function MailPanel() {
   const [m, setM] = useState<MailStatus>()
-  const [to, setTo] = useState('')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const load = async () => { try { setM(await api.mailStatus()) } catch (e) { setMsg((e as Error).message) } }
@@ -253,8 +252,6 @@ function MailPanel() {
       <p>Default recipient: {m.defaultTo} · From: {m.from}</p>
       <p><strong>{m.pending}</strong> pending · <strong>{m.sent}</strong> sent · <strong className={m.failed ? 'form-error' : undefined}>{m.failed}</strong> failed</p>
       <div className="admin-bar">
-        <input type="email" placeholder="Test recipient (optional)" value={to} onChange={(e) => setTo(e.target.value)} />
-        <button className="btn btn-primary" type="button" disabled={busy} onClick={() => run(async () => { const r = await api.mailTest(to || undefined); return r.status === 'Sent' ? 'Test email sent.' : `Test email ${r.status}: ${r.lastError ?? ''}` })}>Send test email</button>
         <button className="btn btn-ghost dark" type="button" disabled={busy || !m.failed} onClick={() => run(async () => `Retrying ${(await api.mailRetry()).retried} message(s)` )}>Retry failed</button>
       </div>
       {msg && <p className="form-ok" role="status">{msg}</p>}
@@ -355,7 +352,6 @@ export function Admin() {
         </>
       )}
       <NearbyPanel />
-      <MailPanel />
     </div>
     </>
   )

@@ -19,7 +19,7 @@ export function StaffBar() {
         <span className={`role-badge role-${role}`}>{isAdmin ? 'Admin' : 'Agent'}</span>
       </p>
       <nav className="staff-actions" aria-label="Staff account">
-        {isAdmin && <Link to="/admin">Settings</Link>}
+        {isAdmin && <Link to="/admin/settings">Settings</Link>}
         <Link to="/account/password">Change password</Link>
         <button type="button" onClick={signOut}>Log out</button>
       </nav>

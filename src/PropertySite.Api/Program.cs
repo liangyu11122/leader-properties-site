@@ -49,6 +49,10 @@ builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection(AdminO
 builder.Services.Configure<SchoolDataOptions>(builder.Configuration.GetSection(SchoolDataOptions.Section));
 builder.Services.Configure<GeocodingOptions>(builder.Configuration.GetSection(GeocodingOptions.Section));
 builder.Services.Configure<MailOptions>(builder.Configuration.GetSection(MailOptions.Section));
+// Email settings saved by an administrator (Settings > Email) are layered over the configuration values.
+builder.Services.AddSingleton<SettingSecrets>();
+builder.Services.AddSingleton<MailSettingsStore>();
+builder.Services.AddOptions<MailOptions>().PostConfigure<MailSettingsStore>((o, store) => store.Overlay(o));
 builder.Services.Configure<ApplicationOptions>(builder.Configuration.GetSection(ApplicationOptions.Section));
 
 builder.Services.AddSingleton<DataPaths>();
@@ -166,6 +170,7 @@ using (var scope = app.Services.CreateScope())
     // Write-ahead logging lets sign-ins, edits and the background sync write at the same time without "database is locked"
     // (the setting is stored in the database file, so it sticks).
     db.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
+    app.Services.GetRequiredService<MailSettingsStore>().Load();
 }
 
 if (!app.Environment.IsDevelopment())
@@ -179,7 +184,7 @@ if (!app.Environment.IsDevelopment())
     }
     if (setupOpen) app.Logger.LogWarning("First-admin setup is OPEN: the owner can create the first administrator at /setup using the Setup:Token link. Remove Setup__Token once done.");
     ProductionChecks.Report(
-        ProductionChecks.Evaluate(false, o.GetRequiredService<IOptions<FeedOptions>>().Value, o.GetRequiredService<IOptions<MailOptions>>().Value,
+        ProductionChecks.Evaluate(false, o.GetRequiredService<IOptions<FeedOptions>>().Value, o.GetRequiredService<IOptionsMonitor<MailOptions>>().CurrentValue,
             o.GetRequiredService<AdminCredentials>().Enabled || anyAdmin || setupOpen, app.Configuration["AllowedHosts"], o.GetRequiredService<IOptions<NearbyOptions>>().Value),
         app.Configuration.GetValue<bool>(ProductionChecks.FailOnUnsafeKey), app.Logger);
 }

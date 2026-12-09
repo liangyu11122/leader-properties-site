@@ -110,6 +110,24 @@ export interface MailStatus {
   applications: { id: number; reference: string; propertyAddress: string; fullName: string; createdUtc: string }[]
 }
 
+export interface MailSettings {
+  mode: 'Smtp' | 'Pickup' | 'Off'
+  host: string; port: number; security: 'StartTls' | 'SslOnConnect' | 'None'; username: string
+  passwordSet: boolean; passwordNeedsReentry: boolean
+  fromAddress: string; fromName: string; defaultTo: string; cc: string | null; redirectAllTo: string | null
+  sendApplicantConfirmation: boolean
+  source: 'configuration' | 'settings'; updatedUtc: string | null; updatedBy: string | null
+  testRecipient: string | null
+  warnings: string[]
+  recentChanges: { atUtc: string; actor: string; action: string; detail: string | null }[]
+}
+export interface MailSettingsInput {
+  mode: string; host: string; port: number; security: string; username: string
+  password?: string | null; clearPassword?: boolean
+  fromAddress: string; fromName: string; defaultTo: string; cc: string; redirectAllTo: string; sendApplicantConfirmation: boolean
+}
+export interface MailTestResult { ok: boolean; mode: string; to: string[]; redirected: boolean; detail: string | null; error: string | null; note: string | null }
+
 export type SearchParams = Record<string, string | number | undefined | null>
 
 function qs(params: SearchParams) {
@@ -239,6 +257,11 @@ export const api = {
   mailStatus: () => request<MailStatus>('/api/admin/mail'),
   mailTest: (to?: string) => request<{ status: string; lastError: string | null }>('/api/admin/mail/test', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken }, body: JSON.stringify({ to }) }),
   mailRetry: () => request<{ retried: number }>('/api/admin/mail/retry-failed', { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken } }),
+  mailSettings: () => request<MailSettings>('/api/admin/settings/mail'),
+  saveMailSettings: (body: MailSettingsInput) =>
+    request<MailSettings>('/api/admin/settings/mail', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken }, body: JSON.stringify(body) }),
+  sendTestEmail: (to?: string) =>
+    request<MailTestResult>('/api/admin/settings/mail/test', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken }, body: JSON.stringify({ to: to || undefined }) }),
   syncStatus: () => request<SyncStatus>('/api/admin/sync/status'),
   syncNow: (force: boolean) =>
     request<SyncRun>(`/api/admin/sync${qs({ force: force ? 'true' : undefined })}`, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken } }),
