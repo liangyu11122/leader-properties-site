@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE propertyList SYSTEM "http://reaxml.realestate.com.au/propertyList.dtd">
+<propertyList date="2026-12-09-12:25:09" username="" password="">
+  <residential modTime="2026-12-09-12:18:05" status="current">
+    <agentID>LP-2318</agentID>
+    <uniqueID>1P10966</uniqueID>
+    <isMultiple/>
+    <newConstruction>0</newConstruction>
+    <tenancy>vacant</tenancy>
+    <authority value="exclusive"/>
+    <price display="yes">900000</price>
+    <priceView>950,000 - 980,000</priceView>
+    <underOffer value="no"/>
+    <exclusivity value="exclusive"/>
+    <outgoings/>
+    <landDetails>
+      <area unit="squareMeter"></area>
+      <frontage unit="meter">0</frontage>
+    </landDetails>
+    <buildingDetails>
+      <energyRating></energyRating>
+    </buildingDetails>
+    <listingAgent id="1">
+      <name>Wan Hao (michelle) Cai</name>
+      <telephone type="mobile">0400 000 003</telephone>
+      <telephone type="BH">02 9000 0000</telephone>
+      <email>michelle.cai@example.com</email>
+    </listingAgent>
+    <listingAgent id="2">
+      <name>Haixia Qiao</name>
+      <telephone type="mobile">0400 000 004</telephone>
+      <telephone type="BH">02 9000 0000</telephone>
+      <email>haixia.qiao@example.com</email>
+    </listingAgent>
+    <listingAgent id="3"/>
+    <listingAgent id="4"/>
+    <address display="yes" streetview="yes">
+      <subNumber></subNumber>
+      <lotNumber></lotNumber>
+      <streetNumber>606A/1-17</streetNumber>
+      <street>Elsie Street</street>
+      <suburb display="yes">Burwood</suburb>
+      <state>NSW</state>
+      <postcode>2134</postcode>
+      <country>AUS</country>
+    </address>
+    <category name="Apartment"/>
+    <features>
+      <openSpaces>1</openSpaces>
+      <bedrooms>2</bedrooms>
+      <bathrooms>2</bathrooms>
+      <garages>0</garages>
+      <carports>0</carports>
+      <toilets>0</toilets>
+      <livingAreas>0</livingAreas>
+      <airConditioning>1</airConditioning>
+      <alarmSystem>0</alarmSystem>
+      <builtInRobes>1</builtInRobes>
+      <ensuite>1</ensuite>
+      <furnished>0</furnished>
+      <intercom>1</intercom>
+      <openFirePlace>0</openFirePlace>
+      <petFriendly>0</petFriendly>
+      <smokers>0</smokers>
+      <tennisCourt>0</tennisCourt>
+      <vacuumSystem>0</vacuumSystem>
+      <otherFeatures>Car Parking - Basement, Close to Schools, Close to Shops, Close to Transport, Security System</otherFeatures>
+    </features>
+    <headline>Spacious Interiors, Expansive Balcony and Everyday Convenience</headline>
+    <description>Combining generous interiors with an oversized covered balcony, this two-bedroom apartment offers comfortable living in a central Burwood location. A versatile study area within the main bedroom adds space for working from home, while the open-plan layout creates an easy connection between indoor living and outdoor entertaining.
+
+The spacious living and dining area opens onto a wide balcony, providing plenty of room for outdoor dining and relaxation. The modern kitchen features stone benchtops, a breakfast bar, gas cooking and stainless-steel appliances. Both bedrooms include built-in wardrobes and direct balcony access, with the main bedroom also enjoying an ensuite.
+
+Property Features:
+• Two generous bedrooms with built-in wardrobes and direct balcony access
+• Main bedroom with ensuite and adjoining study area
+• Spacious open-plan living and dining flowing onto the balcony
+• Oversized covered balcony with an open urban outlook
+• Modern kitchen with stone benchtops, breakfast bar and gas cooking
+• Two bathrooms, including a main bathroom with bathtub
+• Timber-look flooring throughout the living areas and bedrooms
+• Ducted air conditioning and separate internal laundry
+• One allocated car space
+
+Location Highlights:
+• Short walk to Burwood Station and bus services
+• Easy access to Westfield Burwood and Burwood Plaza
+• Stroll to Burwood Park for outdoor recreation
+• Close to Burwood's cafés, restaurants and shopping precinct
+
+Quarterly Outgoings (approx.):
+• Strata levies: $1,614 per quarter
+• Council rates: $568 per quarter
+• Water rates: $211 per quarter
+
+Disclaimer:
+The information contained in this advertisement has been provided by sources we believe to be reliable. However, Leader Properties does not guarantee its accuracy or completeness. All measurements, areas and distances are approximate. Interested parties should make their own enquiries and rely on their own inspections and advice. Photographs and floor plans are for illustrative purposes only.
+</description>
+    <inspectionTimes>
+      <inspection>09-Dec-2026 03:00PM to 03:30PM</inspection>
+      <inspection>12-Dec-2026 11:00AM to 11:30AM</inspection>
+    </inspectionTimes>
+    <externalLink href=""/>
+    <videoLink href=""/>
+    <objects>
+      <img modTime="2026-10-02-13:06:30" id="m" recordId="72592" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091039097727385.jpg?wm=0" format="jpg"></img>
+      <img modTime="2026-10-02-13:06:29" id="a" recordId="72586" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091038942293680.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:31" id="b" recordId="72598" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091039108236363.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:30" id="c" recordId="72595" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091039174586825.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:31" id="d" recordId="72596" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091039145488814.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:31" id="e" recordId="72599" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091039141583657.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:30" id="f" recordId="72591" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091039097974094.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:29" id="g" recordId="72583" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091038917008405.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:29" id="h" recordId="72582" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091038946525473.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:28" id="i" recordId="72581" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091038958868122.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:29" id="j" recordId="72588" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091038908973251.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:29" id="k" recordId="72587" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091038934733723.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:30" id="l" recordId="72593" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091039089908858.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:28" id="n" recordId="72580" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091038969881389.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:29" id="o" recordId="72584" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091038995739840.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:30" id="p" recordId="72594" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091039005862157.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:29" id="q" recordId="72585" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091038941305135.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:29" id="r" recordId="72590" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091039044111932.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:30" id="s" recordId="72589" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091039095881838.jpg?wm=0" format="jpg"/>
+      <img modTime="2026-10-02-13:06:30" id="t" recordId="72597" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/photo/d/179091039147678410.jpg?wm=0" format="jpg"/>
+      <img id="u"/>
+      <img id="v"/>
+      <img id="w"/>
+      <img id="x"/>
+      <img id="y"/>
+      <img id="z"/>
+      <img id="aa"/>
+      <img id="ab"/>
+      <img id="ac"/>
+      <img id="ad"/>
+      <img id="ae"/>
+      <img id="af"/>
+      <img id="ag"/>
+      <img id="ah"/>
+      <img id="ai"/>
+      <floorplan modTime="2026-10-02-13:12:45" id="1" recordId="2616" title="" url="https://images.sales.reapit.com.au/2318/listing/1P10966/floorplan/z/179091076584915633.jpg" format="jpg"></floorplan>
+      <floorplan id="2"/>
+    </objects>
+    <media/>
+    <extraFields name="waterRates"/>
+    <extraFields name="councilRates"/>
+    <extraFields name="strataAdmin"/>
+    <extraFields name="strataSinking"/>
+    <extraFields name="otherOutgoings"/>
+    <extraFields name="propertyName"/>
+    <extraFields name="inspectionOpenType" value="As Advertised or by Appointment"/>
+    <extraFields name="geoLat" value="-33.875003814697"/>
+    <extraFields name="geoLong" value="151.10272216797"/>
+    <extraFields name="levelNumber"/>
+    <extraFields name="externalArea"/>
+    <extraFields name="landTax"/>
+    <extraFields name="holidayGuests"/>
+    <extraFields name="leaseDetails"/>
+    <extraFields name="streetAddress" value="606A/1-17 Elsie Street"/>
+    <extraFields name="hiddenListing" value="0"/>
+    <extraFields name="OffMarketListing" value="0"/>
+    <extraFields name="FeatureProperty" value="0"/>
+    <extraFields name="regionName" value="Inner West"/>
+    <extraFields name="investmentPotential" value="0"/>
+  </residential>
+</propertyList>

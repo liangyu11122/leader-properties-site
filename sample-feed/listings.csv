@@ -1,0 +1,3 @@
+Listing ID,Listing Type,Status,Property Type,Unit No,Street No,Street Name,Street Type,Suburb,State,Postcode,Address Display,Headline,Price,Bedrooms,Bathrooms,Car Spaces,Agent Name,Agent Email,Images
+CSV-2001,Sale,Current,Apartment,7,101,Burwood,Road,Burwood,NSW,2134,Full Address,CSV sample: Burwood apartment,"$865,000",2,1,1,Xiang (john) Zhou,johnz@leaderproperties.com.au,property-burwood.jpg
+CSV-2002,Rent,Current,House,,55,Elm,Street,Penrith,NSW,2750,Hide Address in Portal Exports,CSV sample: Penrith rental,$680 per week,3,2,2,Wan Hao (michelle) Cai,michellecai@leaderproperties.com.au,property-penrith.jpg

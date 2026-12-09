@@ -1,0 +1,54 @@
+# Reference deployment: the site behind Caddy (automatic HTTPS) on one Linux VPS.
+#   cp .env.example .env   # fill it in, then:
+#   docker compose up -d --build
+# To run a ready-made image instead of building (what the deploy workflow does), set APP_IMAGE in .env, e.g.
+#   APP_IMAGE=ghcr.io/<owner>/leader-properties-site:latest   then   docker compose pull app && docker compose up -d --no-build
+# Only Caddy publishes ports. The app listens on 8080 INSIDE the compose network and must never be published to the internet:
+# it trusts the X-Forwarded-* headers of the proxy network below.
+
+services:
+  app:
+    build: .
+    image: ${APP_IMAGE:-leader-properties-site:latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      Storage__DataPath: /data
+      # Caddy's address inside the fixed subnet below. Do not widen this to networks that visitors can reach.
+      ForwardedHeaders__Trusted__0: 172.28.0.0/16
+    volumes:
+      - app-data:/data
+    expose:
+      - "8080"
+    networks:
+      - web
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN in .env (for example www.example.com.au)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - web
+
+volumes:
+  app-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  web:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16

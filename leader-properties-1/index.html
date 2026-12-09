@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leader Properties Real Estate | Redesign Prototype</title>
+  <meta name="description" content="Leader Properties Real Estate redesign prototype preserving Reapit CRM-powered listings, search, agents, and enquiries.">
+  <link rel="preconnect" href="https://www.leaderproperties.com.au">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header" data-component="site-header">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <nav class="nav-shell" aria-label="Primary navigation">
+      <a class="brand" href="#home" aria-label="Leader Properties home">
+        <img src="assets/logo-transparent.png" alt="Leader Properties Real Estate">
+      </a>
+      <ul id="primary-menu" class="primary-menu">
+        <li class="has-menu">
+          <a href="#buying" data-route="buying">Buy</a>
+          <div class="mega-menu">
+            <a href="#buying">Properties for Sale</a>
+            <a href="#buying">Land for Sale</a>
+            <a href="#buying">Project Listings</a>
+            <a href="#buying">Commercial for Sale</a>
+            <a href="#buying">Open Homes</a>
+            <a href="#buying">Auction Timetable</a>
+            <a href="#resources">Buying Tips</a>
+            <a href="#buying">Suburb Profiles</a>
+            <a href="#agents">Sales Team</a>
+            <a href="#property-alert">Property Alert</a>
+          </div>
+        </li>
+        <li class="has-menu">
+          <a href="#selling" data-route="selling">Sell</a>
+          <div class="mega-menu">
+            <a href="#resources">Selling Tips</a>
+            <a href="#market-appraisal">Market Appraisal</a>
+            <a href="#selling">Recent Sales</a>
+          </div>
+        </li>
+        <li class="has-menu">
+          <a href="#agents" data-route="home">Our Agents</a>
+          <div class="mega-menu">
+            <a href="#agents">Property Management Team</a>
+            <a href="#agents">Our Team</a>
+            <a href="#contact">Contact Us</a>
+          </div>
+        </li>
+        <li><a href="#contact" data-route="contact">Contact</a></li>
+      </ul>
+      <button class="menu-pill" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="primary-menu">
+        <span>Menu</span>
+        <span class="menu-lines"></span>
+      </button>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section id="home" class="page-view is-active" data-page="home">
+      <section class="hero">
+        <div class="hero-background" aria-hidden="true">
+          <span class="hero-bg hero-bg-one"></span>
+          <span class="hero-bg hero-bg-two"></span>
+          <span class="hero-bg hero-bg-three"></span>
+        </div>
+        <div class="hero-search-card" data-crm-slot="agentpoint-quick-search">
+          <p>Leader property search</p>
+          <div class="hero-tabs" role="tablist" aria-label="Property search category">
+            <button class="is-active" type="button" data-hero-tab="buy">Buy</button>
+            <button type="button" data-hero-tab="rent">Rent</button>
+            <button type="button" data-hero-tab="sold">Sold</button>
+            <button type="button" data-hero-tab="agents">Agents</button>
+          </div>
+          <form class="hero-search-form" action="#buying" method="get">
+            <label>
+              <span>Search suburb or area</span>
+              <input name="suburb" placeholder="Search suburb or area" autocomplete="off">
+            </label>
+            <button class="filter-button" type="button">Filters</button>
+            <button class="search-button" type="submit">Search</button>
+          </form>
+        </div>
+        <div class="hero-bottom-line">
+          <span>Burwood based. Sydney focused.</span>
+          <a href="#contact">Talk to us</a>
+        </div>
+      </section>
+
+      <section class="search-band compact-search" aria-labelledby="search-title">
+        <div class="section-heading compact">
+          <p class="eyebrow">Find properties</p>
+          <h2 id="search-title">Search sale and rental listings.</h2>
+        </div>
+        <form class="property-search" action="#buying" method="get">
+          <label>
+            <span>Method</span>
+            <select name="list">
+              <option value="sale">For Sale</option>
+              <option value="lease">For Rent</option>
+            </select>
+          </label>
+          <label>
+            <span>Suburb</span>
+            <select name="suburb">
+              <option>Any</option>
+              <option>Ashfield</option>
+              <option>Botany</option>
+              <option>Burwood</option>
+              <option>Concord</option>
+              <option>Concord West</option>
+              <option>Croydon</option>
+              <option>Enfield</option>
+              <option>Hornsby</option>
+              <option>Penrith</option>
+              <option>Strathfield</option>
+              <option>Sydney</option>
+              <option>Wolli Creek</option>
+            </select>
+          </label>
+          <label>
+            <span>Property Type</span>
+            <select name="property_type">
+              <option>Any</option>
+              <option>Apartment</option>
+              <option>House</option>
+              <option>Industrial</option>
+              <option>Offices</option>
+              <option>Retail</option>
+            </select>
+          </label>
+          <label>
+            <span>Min Price</span>
+            <select name="min_price">
+              <option>Any</option>
+              <option>$ 0</option>
+              <option>$ 150,000</option>
+              <option>$ 300,000</option>
+              <option>$ 500,000</option>
+              <option>$ 700,000</option>
+              <option>$ 1,000,000</option>
+            </select>
+          </label>
+          <label>
+            <span>Max Price</span>
+            <select name="max_price">
+              <option>Any</option>
+              <option>$ 300,000</option>
+              <option>$ 500,000</option>
+              <option>$ 700,000</option>
+              <option>$ 900,000</option>
+              <option>$ 1,000,000</option>
+            </select>
+          </label>
+          <label>
+            <span>Bedrooms</span>
+            <select name="bedrooms">
+              <option>Any</option>
+              <option>1</option>
+              <option>2</option>
+              <option>3</option>
+              <option>4</option>
+              <option>5+</option>
+            </select>
+          </label>
+          <label>
+            <span>Bathrooms</span>
+            <select name="bathrooms">
+              <option>Any</option>
+              <option>1</option>
+              <option>2</option>
+              <option>3</option>
+              <option>4+</option>
+            </select>
+          </label>
+          <label>
+            <span>Parking</span>
+            <select name="carspaces">
+              <option>Any</option>
+              <option>1</option>
+              <option>2</option>
+              <option>3+</option>
+            </select>
+          </label>
+          <button class="btn btn-primary" type="submit">Search</button>
+        </form>
+      </section>
+
+      <section class="journey-section" aria-labelledby="journey-title">
+        <div class="section-heading compact">
+          <p class="eyebrow">Here for your property journey</p>
+          <h2 id="journey-title">Start with what you need today.</h2>
+        </div>
+        <div class="shortcut-grid" aria-label="Key actions">
+          <a class="shortcut-card" href="#buying">
+            <span>01</span>
+            <strong>Buying a property</strong>
+            <small>Browse current homes, open inspections, auctions and project listings.</small>
+          </a>
+          <a id="market-appraisal" class="shortcut-card highlight" href="#contact">
+            <span>02</span>
+            <strong>Sell your property</strong>
+            <small>Request an appraisal and prepare your campaign with local advice.</small>
+          </a>
+          <a class="shortcut-card" href="#renting">
+            <span>03</span>
+            <strong>Rent and manage</strong>
+            <small>Find lease listings, tenant forms and property management support.</small>
+          </a>
+          <a class="shortcut-card" href="#agents">
+            <span>04</span>
+            <strong>Find an agent</strong>
+            <small>Connect with the Leader Properties sales and management team.</small>
+          </a>
+          <a id="property-alert" class="shortcut-card pale" href="#contact">
+            <span>05</span>
+            <strong>Property Alert</strong>
+            <small>Be notified when new listings match your search.</small>
+          </a>
+          <a class="shortcut-card pale" href="#resources">
+            <span>06</span>
+            <strong>Market insights</strong>
+            <small>Read useful updates for buyers, sellers, landlords and tenants.</small>
+          </a>
+        </div>
+      </section>
+
+      <section class="section-wrap" data-crm-slot="latest-properties">
+        <div class="section-heading">
+          <p class="eyebrow">Latest Properties</p>
+          <h2>Fresh opportunities across Sydney.</h2>
+          <a href="#buying">View all</a>
+        </div>
+        <div class="property-grid" data-list="latest"></div>
+      </section>
+
+      <section id="testimonials" class="testimonial-band">
+        <div>
+          <p class="eyebrow">Testimonials</p>
+          <h2>Trusted by local buyers, sellers, owners and tenants.</h2>
+        </div>
+        <blockquote>
+          <p>Professional, responsive and practical throughout the process.</p>
+          <cite>Leader Properties client</cite>
+        </blockquote>
+      </section>
+
+      <section class="section-wrap split-section">
+        <div>
+          <p class="eyebrow">Recent Sales</p>
+          <h2>Local results with clear presentation.</h2>
+        </div>
+        <div class="sales-list" data-list="sales" data-crm-slot="recent-sales"></div>
+      </section>
+
+      <section id="agents" class="section-wrap">
+        <div class="section-heading">
+          <p class="eyebrow">Our Agents</p>
+          <h2>People first. Data supported.</h2>
+          <a href="#contact">Contact team</a>
+        </div>
+        <div class="agent-grid" data-list="agents" data-crm-slot="agent-directory"></div>
+      </section>
+    </section>
+
+    <section id="buying" class="page-view listing-page" data-page="buying">
+      <div class="page-hero slim">
+        <p class="eyebrow">Buying</p>
+        <h1>Properties for Sale</h1>
+        <p>Apartment, house, land, project and commercial sale listings from the live property feed.</p>
+      </div>
+      <section class="results-shell">
+        <aside class="filter-panel">
+          <h2>Refine search</h2>
+          <form class="side-search">
+            <label><span>Suburb</span><select><option>Any</option><option>Burwood</option><option>Croydon</option><option>Penrith</option><option>Hornsby</option></select></label>
+            <label><span>Type</span><select><option>Any</option><option>Apartment</option><option>House</option><option>Retail</option></select></label>
+            <label><span>Price</span><select><option>Any</option><option>$700,000+</option><option>$900,000+</option></select></label>
+            <button class="btn btn-primary" type="button">Update</button>
+          </form>
+        </aside>
+        <div>
+          <div class="results-toolbar">
+            <span>4 properties found</span>
+            <select aria-label="Sort listings">
+              <option>Newest first</option>
+              <option>Price low to high</option>
+              <option>Price high to low</option>
+            </select>
+          </div>
+          <div class="property-grid wide" data-list="buying"></div>
+        </div>
+      </section>
+    </section>
+
+    <section id="renting" class="page-view listing-page" data-page="renting">
+      <div class="page-hero slim">
+        <p class="eyebrow">Renting</p>
+        <h1>Properties for Lease</h1>
+        <p>Lease listings, rental inspections, tenant forms and property management pathways stay connected to Reapit.</p>
+      </div>
+      <section class="results-shell">
+        <aside class="filter-panel">
+          <h2>Rental services</h2>
+          <a href="#property-alert">Property Alert</a>
+          <a href="#resources">Guide to Renting</a>
+          <a href="#market-appraisal">Lease Appraisal</a>
+          <a href="#agents">Property Management Team</a>
+        </aside>
+        <div class="empty-state">
+          <p class="eyebrow">Renting</p>
+          <h2>Rental listings appear here when available.</h2>
+          <p>For upcoming inspections, applications and property management support, contact the Leader Properties team.</p>
+          <a class="btn btn-primary" href="#contact">Enquire now</a>
+        </div>
+      </section>
+    </section>
+
+    <section id="selling" class="page-view" data-page="selling">
+      <div class="page-hero editorial">
+        <div>
+          <p class="eyebrow">Selling</p>
+          <h1>Market advice with presentation that earns attention.</h1>
+          <p>Market Appraisal, Selling Tips and Recent Sales remain as the primary seller journey.</p>
+          <a class="btn btn-primary" href="#market-appraisal">Request market appraisal</a>
+        </div>
+      </div>
+      <section class="section-wrap split-section">
+        <div>
+          <p class="eyebrow">Recent Sales</p>
+          <h2>Sold results with local context.</h2>
+        </div>
+        <div class="sales-list" data-list="sales-copy"></div>
+      </section>
+    </section>
+
+    <section id="resources" class="page-view" data-page="resources">
+      <div class="page-hero slim">
+        <p class="eyebrow">Resources</p>
+        <h1>Resources, Blog and Videos</h1>
+        <p>Guides for buying, selling, renting and navigating the local property market.</p>
+      </div>
+      <section class="resource-grid">
+        <article>
+          <span>Guide</span>
+          <h2>Buying Tips</h2>
+          <p>Clear preparation before inspections, offers, contracts and settlement.</p>
+          <a href="#buying">Explore buying</a>
+        </article>
+        <article>
+          <span>Guide</span>
+          <h2>Selling Tips</h2>
+          <p>Pricing, presentation and campaign structure for a stronger launch.</p>
+          <a href="#selling">Explore selling</a>
+        </article>
+        <article>
+          <span>Guide</span>
+          <h2>Guide to Renting</h2>
+          <p>Tenant forms, inspections, applications and lease support.</p>
+          <a href="#renting">Explore renting</a>
+        </article>
+      </section>
+    </section>
+
+    <section id="about" class="page-view" data-page="about">
+      <div class="page-hero editorial light">
+        <div>
+          <p class="eyebrow">About Us</p>
+          <h1>Leader Properties Real Estate</h1>
+          <p>Specialists in real estate across New South Wales, based in Burwood and supported by a multilingual local team.</p>
+          <a class="btn btn-primary" href="#agents">Meet the team</a>
+        </div>
+      </div>
+      <section class="values-grid">
+        <article><span>01</span><h2>Local knowledge</h2><p>Strong focus across Burwood, Croydon, Strathfield and greater Sydney corridors.</p></article>
+        <article><span>02</span><h2>Property marketing</h2><p>Listings are structured around photography, clarity and buyer-ready details.</p></article>
+        <article><span>03</span><h2>Full service</h2><p>Sales, leasing, commercial and property management journeys remain connected.</p></article>
+      </section>
+    </section>
+
+    <section id="contact" class="page-view" data-page="contact">
+      <div class="contact-layout">
+        <aside>
+          <p class="eyebrow">Contact us</p>
+          <h1>Talk to us today.</h1>
+          <dl>
+            <dt>Address</dt>
+            <dd>Suite 201/180-186 Burwood Road, Burwood NSW 2134</dd>
+            <dt>Phone</dt>
+            <dd><a href="tel:0297455038">02 9745 5038</a></dd>
+            <dt>Email</dt>
+            <dd><a href="mailto:reception@leaderproperties.com.au">reception@leaderproperties.com.au</a></dd>
+          </dl>
+        </aside>
+        <form class="contact-form" data-crm-slot="gravity-form-3">
+          <h2>Talk to us today</h2>
+          <div class="two-col">
+            <label><span>First Name</span><input name="input_1.3" autocomplete="given-name" required></label>
+            <label><span>Last Name</span><input name="input_1.6" autocomplete="family-name" required></label>
+          </div>
+          <label><span>Email</span><input name="input_2" type="email" autocomplete="email" required></label>
+          <label><span>Phone</span><input name="input_3" type="tel" autocomplete="tel" required></label>
+          <label><span>Message</span><textarea name="input_4" rows="6" required></textarea></label>
+          <button class="btn btn-primary" type="submit">Send</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="property-8730654" class="page-view property-detail-page" data-page="property-8730654">
+      <div class="detail-gallery">
+        <img src="assets/detail-croydon.jpg" alt="Croydon apartment balcony and interior">
+        <img src="assets/hero-croydon.jpg" alt="Croydon apartment living space">
+      </div>
+      <section class="detail-layout" data-crm-slot="property-detail-template">
+        <article>
+          <p class="eyebrow">For Sale</p>
+          <h1>Sunlit North-Facing Apartment with Separate Study &amp; Double Parking</h1>
+          <p class="address">18/16-20 Grosvenor Street Croydon NSW</p>
+          <ul class="feature-row">
+            <li><strong>2</strong><span>Bedrooms</span></li>
+            <li><strong>2</strong><span>Bathrooms</span></li>
+            <li><strong>2</strong><span>Parking</span></li>
+          </ul>
+          <h2>$920,000 - $960,000</h2>
+          <p>Perfectly positioned in a secure boutique complex, this beautifully presented north-facing apartment combines generous proportions, abundant natural light and exceptional convenience.</p>
+          <p>The open-plan living and dining area flows effortlessly onto the oversized north-facing terrace, creating the perfect setting for entertaining, relaxing or enjoying all-day sunshine.</p>
+        </article>
+        <aside class="detail-agent">
+          <h2>Contact Agent</h2>
+          <p>Wan Hao (michelle) Cai</p>
+          <a href="tel:0410768768">0410 768 768</a>
+          <button class="btn btn-primary" type="button" data-open-modal="enquiry" data-property-id="8730654">Email agent</button>
+          <button class="btn btn-ghost dark" type="button" data-open-modal="favourite" data-property-id="8730654">Add favourite</button>
+        </aside>
+      </section>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div>
+      <img src="assets/logo-transparent.png" alt="Leader Properties Real Estate">
+      <p>Leader Properties Real Estate</p>
+    </div>
+    <nav aria-label="Footer">
+      <a href="#home">Home</a>
+      <a href="#about">Privacy / Disclaimer</a>
+      <a href="#resources">Sitemap</a>
+    </nav>
+    <span>Powered by Reapit Websites.</span>
+  </footer>
+
+  <dialog class="modal" id="enquiry-modal">
+    <form method="dialog">
+      <button class="modal-close" aria-label="Close">Close</button>
+    </form>
+    <form class="contact-form modal-form" data-crm-action="property_enquiry">
+      <h2>Email Agent</h2>
+      <input type="hidden" name="action" value="property_enquiry">
+      <input type="hidden" name="property_id" value="">
+      <div class="two-col">
+        <label><span>First Name</span><input name="firstname" required></label>
+        <label><span>Last Name</span><input name="lastname" required></label>
+      </div>
+      <label><span>Phone</span><input name="phone" type="tel" required></label>
+      <label><span>Email</span><input name="email" type="email" required></label>
+      <label><span>Comments</span><textarea name="comment" rows="4" required></textarea></label>
+      <button class="btn btn-primary" type="submit">Submit</button>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="agent-modal">
+    <form method="dialog">
+      <button class="modal-close" aria-label="Close">Close</button>
+    </form>
+    <form class="contact-form modal-form" data-crm-action="ap_agent_enquiry">
+      <h2>Email Agent</h2>
+      <input type="hidden" name="action" value="ap_agent_enquiry">
+      <input type="hidden" name="id" value="">
+      <div class="two-col">
+        <label><span>First Name</span><input name="firstname" required></label>
+        <label><span>Last Name</span><input name="lastname" required></label>
+      </div>
+      <label><span>Email</span><input name="email" type="email" required></label>
+      <label><span>Mobile</span><input name="phone" type="tel" required></label>
+      <label><span>Enquiry</span><textarea name="comment" rows="4" required></textarea></label>
+      <button class="btn btn-primary" type="submit">Submit</button>
+    </form>
+  </dialog>
+
+  <dialog class="modal compact-modal" id="favourite-modal">
+    <form method="dialog">
+      <button class="modal-close" aria-label="Close">Close</button>
+    </form>
+    <h2>Bookmark Property</h2>
+    <p>This listing has been added to your saved list.</p>
+  </dialog>
+
+  <script src="script.js"></script>
+</body>
+</html>

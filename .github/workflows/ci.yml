@@ -1,0 +1,206 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  dotnet:
+    name: Back end (build + tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet restore AgentPropertySite.sln
+      - run: dotnet build AgentPropertySite.sln -c Release --no-restore
+      - run: dotnet test tests/PropertySite.Tests -c Release --no-build --logger "trx;LogFileName=results.trx"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: dotnet-test-results
+          path: tests/PropertySite.Tests/TestResults
+          retention-days: 7
+
+  web:
+    name: Front end (lint, types, build, unit tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+
+  e2e:
+    name: Browser tests (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('web/package-lock.json') }}
+      - name: Install browser and system libraries
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Install system libraries only (browser restored from cache)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps ${{ matrix.browser }}
+      - run: npx playwright test --project=${{ matrix.browser }} --reporter=list,html
+        env:
+          CI: true
+          PLAYWRIGHT_HTML_OPEN: never
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: |
+            web/playwright-report
+            web/test-results
+          retention-days: 7
+
+  docker:
+    name: Docker image + Caddy
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+
+      - name: Validate Caddyfile
+        run: |
+          docker run --rm -e SITE_DOMAIN=www.example.com \
+            -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 \
+            caddy validate --config /etc/caddy/Caddyfile
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: leader-properties-site:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run the image in Production and check it
+        run: |
+          # Safe settings: sample feed mounted read-only, no email, no admin login, no outside calls.
+          data="$(mktemp -d)"; chmod 777 "$data"
+          docker run -d --name site -p 8080:8080 \
+            -v "$data:/data" -v "$PWD/sample-feed:/feed:ro" \
+            -e AllowedHosts='*' \
+            -e Feed__Source=Local -e Feed__Local__Path=/feed \
+            -e Sync__InitialDelaySeconds=1 -e Sync__MinFileAgeSeconds=0 -e Sync__DownloadRemoteImages=false \
+            -e Mail__Mode=Off -e Admin__PasswordHash= -e Geocoding__Enabled=false -e Nearby__Enabled=false \
+            leader-properties-site:ci
+
+          status=starting
+          for i in $(seq 1 40); do
+            status="$(docker inspect -f '{{.State.Health.Status}}' site)"
+            echo "health: $status"
+            [ "$status" = healthy ] && break
+            [ "$(docker inspect -f '{{.State.Running}}' site)" = true ] || break
+            sleep 3
+          done
+          if [ "$status" != healthy ]; then docker logs site; exit 1; fi
+
+          curl -fsS http://localhost:8080/health
+          echo
+          curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+          # the first sync runs a second after start; wait for the sample listings
+          total=0
+          for i in $(seq 1 30); do
+            total="$(curl -fsS http://localhost:8080/api/properties | python3 -c 'import json,sys; print(json.load(sys.stdin)["total"])')"
+            [ "$total" -gt 0 ] && break
+            sleep 2
+          done
+          echo "listings served by the container: $total"
+          [ "$total" -gt 0 ] || { docker logs site; exit 1; }
+          code="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8080/api/admin/sync)"
+          echo "unauthenticated admin sync -> $code"
+          [ "$code" = 401 ] || [ "$code" = 403 ]
+
+      - name: Container logs
+        if: always()
+        run: docker logs site 2>&1 | tail -n 60 || true
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image to GHCR (private package)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          image="$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')"
+          docker tag leader-properties-site:ci "$image:latest"
+          docker tag leader-properties-site:ci "$image:${GITHUB_SHA}"
+          docker push "$image:latest"
+          docker push "$image:${GITHUB_SHA}"
+          echo "Pushed $image:latest and $image:${GITHUB_SHA}" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,92 @@
+name: Deploy
+
+# UNTESTED until a real server exists. Does nothing unless the repository variable DEPLOY_ENABLED is "true".
+# Settings > Secrets and variables > Actions:
+#   variable DEPLOY_ENABLED = true
+#   secrets  DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS
+# The site's own settings and passwords live only in /opt/leader-properties-site/.env on the server.
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  deploy:
+    name: Deploy to the server
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    env:
+      DEPLOY_DIR: /opt/leader-properties-site
+      REF_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REF_SHA }}
+
+      - name: Check the deploy secrets are present
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER_: ${{ secrets.DEPLOY_USER }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          for n in HOST USER_ KEY KNOWN; do
+            if [ -z "${!n}" ]; then echo "::error::Missing deploy secret (${n}). See README, section Go live."; exit 1; fi
+          done
+
+      - name: Prepare SSH
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+
+      - name: Copy docker-compose.yml and Caddyfile
+        env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: |
+          ssh_opts="-i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes"
+          scp $ssh_opts docker-compose.yml Caddyfile "$TARGET:$DEPLOY_DIR/"
+
+      - name: Pull the image and restart
+        env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_REPO: ghcr.io/${{ github.repository }}
+        run: |
+          image="$(echo "$IMAGE_REPO" | tr '[:upper:]' '[:lower:]'):${REF_SHA}"
+          ssh_opts="-i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes"
+          # The token travels over the encrypted SSH channel on stdin; it is never written to a file or the log.
+          printf '%s' "$GHCR_TOKEN" | ssh $ssh_opts "$TARGET" \
+            "docker login ghcr.io -u '$GHCR_USER' --password-stdin >/dev/null && cd '$DEPLOY_DIR' && \
+             touch .env && { grep -v '^APP_IMAGE=' .env > .env.tmp || true; echo 'APP_IMAGE=$image' >> .env.tmp; mv .env.tmp .env; } && \
+             docker compose pull app && docker compose up -d --no-build --remove-orphans && \
+             docker image prune -f >/dev/null && docker compose ps"
+
+      - name: Check the site answers
+        env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: |
+          ssh_opts="-i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes"
+          ssh $ssh_opts "$TARGET" "cd '$DEPLOY_DIR' && for i in \$(seq 1 30); do \
+            [ \"\$(docker inspect -f '{{.State.Health.Status}}' \$(docker compose ps -q app))\" = healthy ] && echo healthy && exit 0; sleep 3; done; \
+            docker compose logs --tail 50 app; exit 1"
