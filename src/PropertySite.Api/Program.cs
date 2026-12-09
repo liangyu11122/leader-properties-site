@@ -100,6 +100,8 @@ builder.Services.AddHostedService<FeedSyncBackgroundService>();
 
 // Admin sign-in: HttpOnly SameSite=Strict cookie for people, X-Admin-Key (optional) for schedulers.
 builder.Services.AddSingleton<AdminCredentials>();
+builder.Services.AddScoped<StaffAccounts>();
+builder.Services.Configure<SetupOptions>(builder.Configuration.GetSection(SetupOptions.Section));
 builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddAntiforgery(o =>
 {
@@ -117,12 +119,12 @@ builder.Services.AddAuthentication(AuthRoles.CookieScheme)
         o.Cookie.SameSite = SameSiteMode.Strict;
         o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         o.SlidingExpiration = false;
+        o.Events.OnValidatePrincipal = StaffCookieValidator.ValidateAsync;
         o.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
         o.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
     })
     .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, ApiKeyAuthHandler>(ApiKeyAuthHandler.SchemeName, null);
-builder.Services.AddAuthorization(o => o.AddPolicy(AuthRoles.Policy, p =>
-    p.AddAuthenticationSchemes(AuthRoles.CookieScheme, ApiKeyAuthHandler.SchemeName).RequireRole(AuthRoles.Admin)));
+builder.Services.AddAuthorization(AuthRoles.AddPolicies);
 
 // Email: every outgoing message is queued in the DB outbox and sent by a background service with retry/backoff.
 builder.Services.AddSingleton<OutboxPaths>();
@@ -161,14 +163,24 @@ using (var scope = app.Services.CreateScope())
     DataBackup.UpgradeWithSnapshot(db, paths.Root, "propertysite.db", upgradeLog);
     DataBackup.UpgradeWithSnapshot(scope.ServiceProvider.GetRequiredService<SchoolDbContext>(), paths.Root, "schools.db", upgradeLog);
     SamplePlaceholderCleanup.RemoveSeededSuburbPlaceholders(db);
+    // Write-ahead logging lets sign-ins, edits and the background sync write at the same time without "database is locked"
+    // (the setting is stored in the database file, so it sticks).
+    db.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
 }
 
 if (!app.Environment.IsDevelopment())
 {
     var o = app.Services;
+    bool anyAdmin, setupOpen;
+    using (var checkScope = o.CreateScope())
+    {
+        anyAdmin = await checkScope.ServiceProvider.GetRequiredService<StaffAccounts>().AnyActiveAdminAsync();
+        setupOpen = !anyAdmin && (o.GetRequiredService<IOptions<SetupOptions>>().Value.Token ?? "").Length >= SetupOptions.MinTokenLength;
+    }
+    if (setupOpen) app.Logger.LogWarning("First-admin setup is OPEN: the owner can create the first administrator at /setup using the Setup:Token link. Remove Setup__Token once done.");
     ProductionChecks.Report(
         ProductionChecks.Evaluate(false, o.GetRequiredService<IOptions<FeedOptions>>().Value, o.GetRequiredService<IOptions<MailOptions>>().Value,
-            o.GetRequiredService<AdminCredentials>().Enabled, app.Configuration["AllowedHosts"], o.GetRequiredService<IOptions<NearbyOptions>>().Value),
+            o.GetRequiredService<AdminCredentials>().Enabled || anyAdmin || setupOpen, app.Configuration["AllowedHosts"], o.GetRequiredService<IOptions<NearbyOptions>>().Value),
         app.Configuration.GetValue<bool>(ProductionChecks.FailOnUnsafeKey), app.Logger);
 }
 

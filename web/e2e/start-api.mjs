@@ -42,6 +42,7 @@ const env = {
   Admin__Password: 'zx7-kestrel-9271-quartz',
   Admin__PasswordHash: '',
   Admin__ApiKey: '',
+  Admin__SharedLoginAlongsideAccounts: 'true',
   Mail__Mode: 'Pickup',
   Mail__OutboxPath: join(root, 'outbox'),
   Mail__RedirectAllTo: '',

@@ -116,13 +116,13 @@ export function Contact() {
 const when = (s: string | null) => (s ? new Date(s + (s.endsWith('Z') ? '' : 'Z')).toLocaleString('en-AU') : '—')
 
 export function StaffLogin() {
-  const { ready, isAdmin, login } = useAuth()
+  const { ready, isAdmin, isStaff, login } = useAuth()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (ready && isAdmin) return <Navigate to="/admin" replace />
+  if (ready && isStaff) return <Navigate to={isAdmin ? '/admin' : '/'} replace />
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -135,11 +135,99 @@ export function StaffLogin() {
     <PageHero still eyebrow="Staff only" title="Staff login" variant={0} />
     <div className="admin-page staff-login">
       <form onSubmit={submit} className="login-form">
-        <label>Username<input autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required /></label>
+        <label>Email or username<input autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required /></label>
         <label>Password<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
+    </div>
+    </>
+  )
+}
+
+export function ChangePassword() {
+  const { ready, isStaff, mustChangePassword, changePassword } = useAuth()
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [again, setAgain] = useState('')
+  const [error, setError] = useState('')
+  const [done, setDone] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  if (!ready) return null
+  if (!isStaff && !mustChangePassword) return <Navigate to="/staff-login" replace />
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setError(''); setDone(false)
+    if (next !== again) { setError('The new passwords do not match.'); return }
+    setBusy(true)
+    try {
+      await changePassword(current, next)
+      setCurrent(''); setNext(''); setAgain(''); setDone(true)
+    } catch (err) { setError((err as Error).message) } finally { setBusy(false) }
+  }
+
+  return (
+    <>
+    <PageHero still eyebrow="Staff only" title="Change password" variant={0} />
+    <div className="admin-page">
+      {mustChangePassword && <p role="status">You are using a temporary password. Choose your own password to continue.</p>}
+      <form onSubmit={submit} className="login-form account-form">
+        <label>Current password<input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required /></label>
+        <label>New password<input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={10} /></label>
+        <label>Repeat new password<input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required minLength={10} /></label>
+        <p className="hint">At least 10 characters, not a common password, and not your email address.</p>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        {done && <p className="form-ok" role="status">Password changed.</p>}
+        <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
+      </form>
+    </div>
+    </>
+  )
+}
+
+export function Setup() {
+  const { ready, isAdmin, setup } = useAuth()
+  const [available, setAvailable] = useState<boolean>()
+  const [token] = useState(() => new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token') ?? '')
+  const [displayName, setDisplayName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    // The token only ever lives in the fragment; drop it from the address bar and history.
+    if (window.location.hash) window.history.replaceState(null, '', window.location.pathname)
+    api.setupStatus().then((s) => setAvailable(s.available), () => setAvailable(false))
+  }, [])
+
+  if (ready && isAdmin) return <Navigate to="/admin" replace />
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true); setError('')
+    try { await setup({ token, displayName, email, password }) } catch (err) { setError((err as Error).message) } finally { setBusy(false) }
+  }
+
+  return (
+    <>
+    <PageHero still eyebrow="One-time setup" title="Create the first administrator" variant={0} />
+    <div className="admin-page">
+      {available === undefined && <p className="muted">Checking…</p>}
+      {available === false && <p role="status">Setup is not available. If an administrator already exists, sign in from the staff login page.</p>}
+      {available && !token && <p className="form-error" role="alert">This page needs the full setup link (it ends with #token=…). Open the link you were given.</p>}
+      {available && token && (
+        <form onSubmit={submit} className="login-form account-form">
+          <label>Your name<input autoComplete="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required maxLength={80} /></label>
+          <label>Email (your login)<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+          <label>Password<input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={10} /></label>
+          <p className="hint">At least 10 characters. This link stops working as soon as the administrator exists.</p>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create administrator'}</button>
+        </form>
+      )}
     </div>
     </>
   )
@@ -215,7 +303,7 @@ function NearbyPanel() {
 }
 
 export function Admin() {
-  const { ready, isAdmin, bumpData } = useAuth()
+  const { ready, isAdmin, isStaff, bumpData } = useAuth()
   const [status, setStatus] = useState<SyncStatus>()
   const [lastRun, setLastRun] = useState<SyncRun>()
   const [error, setError] = useState('')
@@ -229,7 +317,7 @@ export function Admin() {
   useEffect(() => { if (isAdmin) refresh() }, [isAdmin])
 
   if (!ready) return null
-  if (!isAdmin) return <Navigate to="/staff-login" replace />
+  if (!isAdmin) return <Navigate to={isStaff ? '/' : '/staff-login'} replace />
 
   async function sync(force: boolean) {
     setBusy(true); setError('')

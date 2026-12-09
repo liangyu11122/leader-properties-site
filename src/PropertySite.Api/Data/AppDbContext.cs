@@ -17,6 +17,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Enquiry> Enquiries => Set<Enquiry>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<RentalApplication> RentalApplications => Set<RentalApplication>();
+    public DbSet<StaffUser> StaffUsers => Set<StaffUser>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -40,6 +42,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasMany(p => p.Agents).WithOne().HasForeignKey(i => i.PropertyId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        b.Entity<StaffUser>().HasIndex(u => u.Email).IsUnique();
+        b.Entity<AuditEntry>().HasIndex(a => a.AtUtc);
         b.Entity<ProcessedFile>().HasIndex(f => f.Path).IsUnique();
         b.Entity<OutboxMessage>().HasIndex(m => new { m.Status, m.NextAttemptUtc });
         b.Entity<RentalApplication>().HasIndex(a => a.Reference).IsUnique();

@@ -10,16 +10,17 @@ using PropertySite.Api.Sync;
 namespace PropertySite.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = AuthRoles.Policy)]
 [CsrfProtect]
 [Route("api/admin")]
 public class AdminController(AppDbContext db, FeedSyncService sync) : ControllerBase
 {
-    /// <summary>Run a sync now. force=true re-reads every feed file even if unchanged.</summary>
+    /// <summary>Run a sync now. force=true re-reads every feed file even if unchanged (administrators only).</summary>
     [HttpPost("sync")]
+    [Authorize(Policy = AuthRoles.Staff)]
     public async Task<ActionResult<SyncRun>> SyncNow([FromQuery] bool force, CancellationToken ct)
     {
         const string busy = "A sync is already running. Try again in a moment.";
+        if (force && !User.IsInRole(AuthRoles.Admin)) return Forbid();
         if (FeedSyncService.IsRunning) return Conflict(new { error = busy });
         if (force)
         {
@@ -32,6 +33,7 @@ public class AdminController(AppDbContext db, FeedSyncService sync) : Controller
     }
 
     [HttpGet("sync/status")]
+    [Authorize(Policy = AuthRoles.Staff)]
     public async Task<object> Status(CancellationToken ct) => new
     {
         running = FeedSyncService.IsRunning,
@@ -44,6 +46,7 @@ public class AdminController(AppDbContext db, FeedSyncService sync) : Controller
 
     /// <summary>Create or replace the editorial profile shown on a suburb page.</summary>
     [HttpPut("suburbs/{slug}/profile")]
+    [Authorize(Policy = AuthRoles.Policy)]
     public async Task<ActionResult> SetProfile(string slug, [FromBody] SuburbProfile body, CancellationToken ct)
     {
         var p = await db.SuburbProfiles.FirstOrDefaultAsync(s => s.Slug == slug, ct);

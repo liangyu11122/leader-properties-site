@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PropertySite.Api.Options;
 
@@ -154,6 +155,97 @@ public class ApiKeyAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> opti
 public static class AuthRoles
 {
     public const string Admin = "Admin";
+    public const string Agent = "Agent";
+    /// <summary>Administrators, signed in with the cookie or the machine X-Admin-Key.</summary>
     public const string Policy = "Admin";
+    /// <summary>Administrators and agents (cookie or X-Admin-Key): the day-to-day tools, e.g. Sync now.</summary>
+    public const string Staff = "Staff";
+    /// <summary>Administrators signed in as a person. The X-Admin-Key is never accepted (Settings, Users).</summary>
+    public const string HumanAdmin = "HumanAdmin";
     public const string CookieScheme = "Cookies";
+
+    public const string StampClaim = "ps_stamp";
+    public const string LegacyClaim = "ps_legacy";
+    public const string MustChangeClaim = "ps_pwd_change";
+    public const string EmailClaim = System.Security.Claims.ClaimTypes.Email;
+
+    public static bool MustChangePassword(System.Security.Claims.ClaimsPrincipal user) => user.HasClaim(MustChangeClaim, "1");
+
+    public static void AddPolicies(Microsoft.AspNetCore.Authorization.AuthorizationOptions o)
+    {
+        static bool NoPendingPasswordChange(Microsoft.AspNetCore.Authorization.AuthorizationHandlerContext c) => !MustChangePassword(c.User);
+        o.AddPolicy(Policy, p => p.AddAuthenticationSchemes(CookieScheme, ApiKeyAuthHandler.SchemeName).RequireRole(Admin).RequireAssertion(NoPendingPasswordChange));
+        o.AddPolicy(Staff, p => p.AddAuthenticationSchemes(CookieScheme, ApiKeyAuthHandler.SchemeName).RequireRole(Admin, Agent).RequireAssertion(NoPendingPasswordChange));
+        o.AddPolicy(HumanAdmin, p => p.AddAuthenticationSchemes(CookieScheme).RequireRole(Admin).RequireAssertion(NoPendingPasswordChange));
+    }
+
+    public static System.Security.Claims.ClaimsPrincipal PrincipalFor(PropertySite.Api.Domain.StaffUser user)
+    {
+        var claims = new List<System.Security.Claims.Claim>
+        {
+            new(System.Security.Claims.ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(System.Security.Claims.ClaimTypes.Name, user.DisplayName),
+            new(EmailClaim, user.Email),
+            new(System.Security.Claims.ClaimTypes.Role, user.Role),
+            new(StampClaim, user.SecurityStamp)
+        };
+        if (user.MustChangePassword) claims.Add(new(MustChangeClaim, "1"));
+        return new(new System.Security.Claims.ClaimsIdentity(claims, CookieScheme));
+    }
+
+    public static System.Security.Claims.ClaimsPrincipal LegacyPrincipal(string username) =>
+        new(new System.Security.Claims.ClaimsIdentity(
+        [
+            new(System.Security.Claims.ClaimTypes.NameIdentifier, "legacy"),
+            new(System.Security.Claims.ClaimTypes.Name, username),
+            new(System.Security.Claims.ClaimTypes.Role, Admin),
+            new(LegacyClaim, "1")
+        ], CookieScheme));
+
+    /// <summary>Name to record in the audit log for the signed-in person.</summary>
+    public static string Actor(System.Security.Claims.ClaimsPrincipal user) =>
+        user.FindFirst(EmailClaim)?.Value ?? user.Identity?.Name ?? "unknown";
 }
+
+/// <summary>
+/// Runs on every request that carries the staff cookie: a disabled user, a changed role/password (new security stamp) or a removed
+/// account ends the session immediately instead of at cookie expiry. The shared config admin stops working in non-Development
+/// environments as soon as a real administrator account exists.
+/// </summary>
+public static class StaffCookieValidator
+{
+    public static async Task ValidateAsync(Microsoft.AspNetCore.Authentication.Cookies.CookieValidatePrincipalContext ctx)
+    {
+        var sp = ctx.HttpContext.RequestServices;
+        var accounts = sp.GetRequiredService<StaffAccounts>();
+        var identity = ctx.Principal?.Identity as System.Security.Claims.ClaimsIdentity;
+        var valid = false;
+
+        if (identity != null && ctx.Principal!.HasClaim(AuthRoles.LegacyClaim, "1"))
+        {
+            valid = sp.GetRequiredService<AdminCredentials>().Enabled
+                && await StaffAccounts.SharedLoginAllowedAsync(sp.GetRequiredService<IHostEnvironment>(), sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<PropertySite.Api.Options.AdminOptions>>().Value, accounts);
+        }
+        else if (identity != null && int.TryParse(ctx.Principal!.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id))
+        {
+            var user = await sp.GetRequiredService<PropertySite.Api.Data.AppDbContext>().StaffUsers.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id);
+            if (user is { IsActive: true } && user.SecurityStamp == ctx.Principal.FindFirst(AuthRoles.StampClaim)?.Value)
+            {
+                valid = true;
+                if (identity.FindFirst(System.Security.Claims.ClaimTypes.Name) is { } n && n.Value != user.DisplayName)
+                {
+                    identity.RemoveClaim(n);
+                    identity.AddClaim(new(System.Security.Claims.ClaimTypes.Name, user.DisplayName));
+                }
+                if (user.MustChangePassword && !identity.HasClaim(AuthRoles.MustChangeClaim, "1")) identity.AddClaim(new(AuthRoles.MustChangeClaim, "1"));
+            }
+        }
+
+        if (!valid)
+        {
+            ctx.RejectPrincipal();
+            await ctx.HttpContext.SignOutAsync(AuthRoles.CookieScheme);
+        }
+    }
+}
+

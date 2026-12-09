@@ -6,7 +6,7 @@ import { Results } from './Results'
 import { PropertyDetailPage } from './PropertyDetail'
 import { ApplyPage } from './ApplyPage'
 import { SuburbIndex, SuburbPage } from './Suburb'
-import { About, Admin, Privacy, Agents, Contact, StaffLogin } from './Pages'
+import { About, Admin, Privacy, Agents, Contact, StaffLogin, ChangePassword, Setup } from './Pages'
 
 export default function App() {
   return (
@@ -27,6 +27,8 @@ export default function App() {
 <Route path="privacy" element={<Privacy />} />
         <Route path="contact" element={<Contact />} />
         <Route path="staff-login" element={<StaffLogin />} />
+        <Route path="setup" element={<Setup />} />
+        <Route path="account/password" element={<ChangePassword />} />
         <Route path="admin" element={<Admin />} />
         <Route path="*" element={<NotFound />} />
       </Route>

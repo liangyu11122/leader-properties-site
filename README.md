@@ -81,16 +81,31 @@ The SFTP source is **read-only** by default (`DeleteRemoteAfterProcessing=false`
 
 **Outcome (2026-12-09):** the first real files carried the SFTP username and password in plain text as attributes of the root `<propertyList>` element (Reapit writes them into every file). A deny-all `.htaccess` was therefore added by hand to `www/In` and `www/Out`; HTTP HEAD on `/In/`, `/Out/` and the XML file URLs now returns 403. **Rotate the SFTP password** (it was exposed publicly for a short while, and every file Reapit writes still contains it); the site itself never stores it: the parser ignores those attributes, and `CredentialScrubber` blanks them in the archived copy of each file (tests cover DB, API, sync history, logs and archive).
 
-## Admin sign-in and the "Sync now" button
+## Staff accounts, roles and the "Sync now" button
 
-Visitors are **guests** by default (no registration). Only an **admin** sees the floating *Sync now* bar and the `/admin` page; for guests they are not rendered at all. The server enforces this too: every `/api/admin/*` call returns 401 without an admin session.
+Visitors are **guests** by default (no registration). Staff sign in at `/staff-login` (footer link) with their **email and password**. Once signed in, a slim bar at the very top shows **"Hello <name>"** with a role badge, and on the right **Settings** (admins only), **Change password** and **Log out**. The bar is not rendered for guests.
 
-* Guests: footer has a discreet **Staff login** link -> `/staff-login`.
-* Admin: after login, a bar at the bottom right shows **Sync now** (loading state, result summary, "already running" message) and **Sign out**. Listings refresh after a sync. The automatic 5-minute sync is unchanged.
-* **Local login (Development):** username `admin`. Set your own local password once with `dotnet user-secrets set "Admin:Password" "<password>" --project src/PropertySite.Api` (stored outside the repo, loaded in Development only). If none is configured, a random password is generated, saved in `src/PropertySite.Api/App_Data/dev-admin-password.txt` (git-ignored) and printed in the API log at startup.
-* **Real use:** set `Admin__PasswordHash` (create with `dotnet run --project src/PropertySite.Api -- hash-password "<password>"`) or `Admin__Password`, optionally `Admin__Username`, via environment variables or user-secrets. Outside Development, login is **disabled** (503) until a password is configured, and a weak `Admin__Password` (under 10 characters or containing a common word such as `admin`) is refused.
-* **Schedulers/cron:** set `Admin__ApiKey` and send header `X-Admin-Key` (no cookie/CSRF needed). Disabled when empty.
-* Security: HttpOnly + SameSite=Strict session cookie (8 h), CSRF header `X-CSRF-TOKEN` on all state-changing calls, lockout for 10 min after 5 failed logins (per IP and per user). Behind HTTPS the cookie is marked Secure (the app honours `X-Forwarded-Proto` from a trusted proxy, see "Go live"). The Data Protection key ring is persisted in `<data>/keys`, so sessions and antiforgery tokens survive restarts and redeploys.
+| Role | Can do |
+| --- | --- |
+| **Admin** | Everything: Sync now (including "force"), the admin page, mail outbox, school/nearby tools, suburb profile editing, user accounts. |
+| **Agent** | Greeting, log out, change own password and **Sync now**. No Settings, no user management, no mail/schools/nearby tools. |
+
+The API is the real check: every `/api/admin/*` call needs a signed-in role (401 for guests, 403 for the wrong role); the SPA only hides what the API would refuse. Accounts live in the database; role, disable and password changes take effect on the **next request** (the session is rejected, not downgraded at cookie expiry). The last active admin can never be removed or disabled. A password set by an admin is temporary: its owner must choose a new one at first sign-in. User-management endpoints accept a signed-in human only (not `X-Admin-Key`).
+
+### First administrator: the `/setup` page (no password in chat or code)
+
+1. Set a secret `Setup__Token` (at least 24 random characters) on the server (Fly: `fly secrets set Setup__Token=...`).
+2. Open `https://<your-site>/setup#token=<the token>`. The token sits in the URL fragment, so the browser never sends it in the request line, and the page removes it from the address bar at once.
+3. Enter your name, email and a password (at least 10 characters). `/setup` then closes for good (it answers 404 whenever an active admin exists or the token is unset). Remove the `Setup__Token` secret afterwards.
+
+Until the first account exists, outside Development the old shared login (`Admin__*`) still works so a server is never locked out; once a database admin exists it **stops working in Production**. `Admin__SharedLoginAlongsideAccounts=true` keeps it valid next to real accounts; it exists only for the throw-away end-to-end test server and must stay off on a real server.
+
+### Development, schedulers and security
+
+* **Local login (Development):** shared username `admin`. Set your own local password once with `dotnet user-secrets set "Admin:Password" "<password>" --project src/PropertySite.Api` (stored outside the repo, loaded in Development only). If none is configured, a random password is generated, saved in `src/PropertySite.Api/App_Data/dev-admin-password.txt` (git-ignored) and printed in the API log at startup.
+* **Shared login for a server without accounts:** `Admin__PasswordHash` (create with `dotnet run --project src/PropertySite.Api -- hash-password "<password>"`) or `Admin__Password`, optionally `Admin__Username`. Outside Development, staff login is **disabled** (503) until an account, `Setup__Token` or a shared password exists, and a weak `Admin__Password` (under 10 characters or containing a common word such as `admin`) is refused.
+* **Schedulers/cron:** set `Admin__ApiKey` and send header `X-Admin-Key` (no cookie/CSRF needed) to the sync endpoints. Disabled when empty.
+* Security: HttpOnly + SameSite=Strict session cookie (8 h), CSRF header `X-CSRF-TOKEN` on all state-changing calls, lockout for 10 min after 5 failed logins (per IP and per user; the same message whether the email exists or not). Behind HTTPS the cookie is marked Secure (the app honours `X-Forwarded-Proto` from a trusted proxy, see "Go live"). The Data Protection key ring is persisted in `<data>/keys`, so sessions and antiforgery tokens survive restarts and redeploys. The SQLite database runs in WAL mode so sign-ins and the background sync can write at the same time.
 
 ## School catchment zones (open data)
 

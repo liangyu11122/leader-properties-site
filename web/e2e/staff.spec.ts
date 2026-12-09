@@ -1,0 +1,149 @@
+import { request, type APIRequestContext, type Page } from '@playwright/test'
+import { ADMIN_PASSWORD, ADMIN_USER, API, expect, test } from './helpers'
+
+// Throw-away accounts for the throw-away e2e API. Fictional data only: this repository is public.
+const PASSWORD = 'e2e-Plover-5521-lantern'
+// beforeAll can run more than once in the same worker (fully parallel mode), so every run makes fresh accounts.
+let stamp = ''
+let agent = { name: 'Ada Agent', email: '' }
+let admin = { name: 'Bea Admin', email: '' }
+function freshAccounts() {
+  stamp = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+  agent = { name: 'Ada Agent', email: `ada.${stamp}@example.test` }
+  admin = { name: 'Bea Admin', email: `bea.${stamp}@example.test` }
+}
+
+interface Me { csrfToken: string }
+
+async function csrf(ctx: APIRequestContext): Promise<string> {
+  return ((await (await ctx.get('/api/auth/me')).json()) as Me).csrfToken
+}
+
+async function post(ctx: APIRequestContext, url: string, data?: unknown) {
+  return ctx.post(url, { data, headers: { 'X-CSRF-TOKEN': await csrf(ctx) } })
+}
+
+/** Creates a person through the Users API (as the shared e2e login) and returns their one-time temporary password. */
+async function createUser(name: string, email: string, role: 'Admin' | 'Agent') {
+  const ctx = await request.newContext({ baseURL: API })
+  const login = await post(ctx, '/api/auth/login', { username: ADMIN_USER, password: ADMIN_PASSWORD })
+  expect(login.status(), await login.text()).toBe(200)
+  const res = await post(ctx, '/api/admin/users', { displayName: name, email, role })
+  expect(res.status(), await res.text()).toBe(200)
+  const body = (await res.json()) as { temporaryPassword: string }
+  await ctx.dispose()
+  return body.temporaryPassword
+}
+
+async function setOwnPassword(email: string, temporary: string) {
+  const ctx = await request.newContext({ baseURL: API })
+  const login = await post(ctx, '/api/auth/login', { username: email, password: temporary })
+  expect(login.status(), await login.text()).toBe(200)
+  const change = await post(ctx, '/api/auth/change-password', { currentPassword: temporary, newPassword: PASSWORD })
+  expect(change.status(), await change.text()).toBe(200)
+  await ctx.dispose()
+}
+
+async function signInAs(page: Page, email: string, password = PASSWORD) {
+  const me = page.waitForResponse((r) => r.url().includes('/api/auth/me') && r.ok())
+  await page.goto('/staff-login')
+  await me
+  await page.getByLabel('Email or username').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+}
+
+const SIZES = [
+  { name: 'phone 320', width: 320, height: 640 },
+  { name: 'phone 390', width: 390, height: 844 },
+  { name: 'tablet 768', width: 768, height: 1024 },
+  { name: 'desktop 1440', width: 1440, height: 900 },
+]
+
+test.describe('staff accounts and roles', () => {
+  test.beforeAll(async () => {
+    freshAccounts()
+    await setOwnPassword(agent.email, await createUser(agent.name, agent.email, 'Agent'))
+    await setOwnPassword(admin.email, await createUser(admin.name, admin.email, 'Admin'))
+  })
+
+  for (const size of SIZES) {
+    test(`admin sees Hello, a role badge and Settings - ${size.name}`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await signInAs(page, admin.email)
+      const bar = page.getByRole('region', { name: 'Staff session' })
+      await expect(bar).toContainText(`Hello ${admin.name}`)
+      await expect(bar.getByText('Admin', { exact: true })).toBeVisible()
+      await expect(bar.getByRole('link', { name: 'Settings' })).toBeVisible()
+      await expect(bar.getByRole('link', { name: 'Change password' })).toBeVisible()
+      await expect(bar.getByRole('button', { name: 'Log out' })).toBeVisible()
+      await expect(page).toHaveURL(/\/admin$/)
+
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      expect(overflow).toBeLessThanOrEqual(0)
+      const box = await bar.boundingBox()
+      expect(box!.y).toBe(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(size.width + 0.5)
+    })
+
+    test(`agent sees Hello but no Settings and is kept out of /admin - ${size.name}`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await signInAs(page, agent.email)
+      const bar = page.getByRole('region', { name: 'Staff session' })
+      await expect(bar).toContainText(`Hello ${agent.name}`)
+      await expect(bar.getByText('Agent', { exact: true })).toBeVisible()
+      await expect(bar.getByRole('link', { name: 'Settings' })).toHaveCount(0)
+      await expect(bar.getByRole('button', { name: 'Log out' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Sync now' })).toBeVisible()
+
+      await page.goto('/admin')
+      await expect(page).not.toHaveURL(/\/admin/)
+      await expect(page.getByRole('heading', { name: 'Feed sync' })).toHaveCount(0)
+
+      // The API is the real check: the agent's session is refused on admin-only endpoints.
+      expect((await page.request.get('/api/admin/users')).status()).toBe(403)
+      expect((await page.request.get('/api/admin/mail')).status()).toBe(403)
+      expect((await page.request.get('/api/admin/sync/status')).status()).toBe(200)
+    })
+  }
+
+  test('guests see no staff bar and are sent to the login page from /admin', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('region', { name: 'Staff session' })).toHaveCount(0)
+    await page.goto('/admin')
+    await expect(page).toHaveURL(/\/staff-login$/)
+  })
+
+  test('logging out removes the bar and the session', async ({ page }) => {
+    await signInAs(page, agent.email)
+    await page.getByRole('button', { name: 'Log out' }).click()
+    await expect(page.getByRole('region', { name: 'Staff session' })).toHaveCount(0)
+    expect((await page.request.get('/api/admin/sync/status')).status()).toBe(401)
+  })
+
+  test('a temporary password can only be used to choose a new one', async ({ page }) => {
+    const email = `cy.${stamp}@example.test`
+    const temporary = await createUser('Cy Newhire', email, 'Agent')
+    await signInAs(page, email, temporary)
+    await expect(page).toHaveURL(/\/account\/password$/)
+    await expect(page.getByText('temporary password')).toBeVisible()
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/account\/password$/)
+
+    await page.getByLabel('Current password').fill(temporary)
+    await page.getByLabel('New password', { exact: true }).fill(PASSWORD)
+    await page.getByLabel('Repeat new password').fill(PASSWORD)
+    await page.getByRole('button', { name: 'Change password' }).click()
+    await expect(page.getByText('Password changed.')).toBeVisible()
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.getByRole('region', { name: 'Staff session' })).toContainText('Hello Cy Newhire')
+  })
+
+  test('the setup page is closed once an administrator exists', async ({ page }) => {
+    await page.goto('/setup#token=anything-at-all-anything-at-all')
+    await expect(page.getByText('Setup is not available')).toBeVisible()
+    // The token never stays in the address bar.
+    expect(page.url()).not.toContain('token')
+  })
+})

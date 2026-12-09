@@ -1,24 +1,30 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useApp } from './AppContext'
 import { useAuth } from './AuthContext'
+import { StaffBar } from './StaffBar'
 import { SyncButton } from './SyncButton'
 
 export function Layout() {
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
   const { site } = useApp()
-  const { ready, isAdmin, dataVersion } = useAuth()
+  const { ready, isAdmin, isStaff, mustChangePassword, dataVersion } = useAuth()
 
   useEffect(() => {
     setOpen(false)
     window.scrollTo({ top: 0 })
   }, [pathname])
 
+  // A temporary password is only good for one thing: choosing a new one.
+  if (mustChangePassword && pathname !== '/account/password') return <Navigate to="/account/password" replace />
+
   const cls = ({ isActive }: { isActive: boolean }) => (isActive ? 'is-active' : undefined)
 
   return (
     <>
+      <StaffBar />
+      <div className="site-shell">
       <header className="site-header">
         {site?.previewReadOnly && (
           <p className="preview-notice" role="note">Preview site: enquiries and applications are switched off.</p>
@@ -55,11 +61,12 @@ export function Layout() {
           <Link to="/">Home</Link>
           <Link to="/privacy">Privacy / Disclaimer</Link>
           <Link to="/suburbs">Suburbs</Link>
-          {ready && (isAdmin ? <Link to="/admin">Admin</Link> : <Link className="staff-link" to="/staff-login">Staff login</Link>)}
+          {ready && (isAdmin ? <Link to="/admin">Admin</Link> : !isStaff && <Link className="staff-link" to="/staff-login">Staff login</Link>)}
         </nav>
         <span>Property data synced from the agency CRM.</span>
       </footer>
-      {isAdmin && <SyncButton />}
+      </div>
+      {isStaff && <SyncButton />}
     </>
   )
 }

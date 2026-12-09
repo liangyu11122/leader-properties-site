@@ -51,7 +51,7 @@ export async function signIn(page: Page) {
   const me = page.waitForResponse((r) => r.url().includes('/api/auth/me') && r.ok())
   await page.goto('/staff-login')
   await me
-  await page.getByLabel('Username').fill(ADMIN_USER)
+  await page.getByLabel('Email or username').fill(ADMIN_USER)
   await page.getByLabel('Password').fill(ADMIN_PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('link', { name: 'Admin' }).first()).toBeVisible()

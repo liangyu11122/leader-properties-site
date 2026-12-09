@@ -4,7 +4,7 @@ import { useAuth } from './AuthContext'
 
 /** Floating admin-only control. Not rendered at all for guests (see Layout). */
 export function SyncButton() {
-  const { bumpData, username, logout } = useAuth()
+  const { bumpData } = useAuth()
   const [busy, setBusy] = useState(false)
   const [run, setRun] = useState<SyncRun>()
   const [error, setError] = useState('')
@@ -48,11 +48,9 @@ export function SyncButton() {
         </div>
       )}
       <div className="admin-fab-bar">
-        <span className="admin-fab-user">Admin: {username}</span>
         <button className="btn btn-primary" type="button" disabled={busy} onClick={sync}>
           {busy ? 'Syncing…' : 'Sync now'}
         </button>
-        <button className="admin-fab-link" type="button" onClick={() => logout()}>Sign out</button>
       </div>
     </div>
   )

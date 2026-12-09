@@ -187,6 +187,22 @@ public class AdminOptions
     public int SessionHours { get; set; } = 8;
     public int MaxFailedAttempts { get; set; } = 5;
     public int LockoutMinutes { get; set; } = 10;
+    /// <summary>
+    /// Test/dev escape hatch: keep the shared Admin:* login working even after a real administrator account exists.
+    /// Leave false on a real server (Development always allows the shared login).
+    /// </summary>
+    public bool SharedLoginAlongsideAccounts { get; set; }
+}
+
+public class SetupOptions
+{
+    public const string Section = "Setup";
+    /// <summary>
+    /// One-time secret (at least 24 characters) that opens the first-admin page at /setup#token=... while no active admin exists.
+    /// Keep it in a secret / environment variable (Setup__Token) and remove it once the first admin has been created.
+    /// </summary>
+    public string Token { get; set; } = "";
+    public const int MinTokenLength = 24;
 }
 
 public class MailOptions

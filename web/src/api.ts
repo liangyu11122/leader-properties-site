@@ -163,7 +163,15 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   }
 }
 
-export interface AuthInfo { isAuthenticated: boolean; role: 'admin' | 'guest'; username: string | null; csrfToken: string }
+export interface AuthInfo {
+  isAuthenticated: boolean
+  role: 'admin' | 'agent' | 'guest'
+  username: string | null
+  displayName?: string | null
+  email?: string | null
+  mustChangePassword?: boolean
+  csrfToken: string
+}
 
 // The CSRF token comes back from /api/auth/* and must be echoed on every state-changing admin call.
 let csrfToken = ''
@@ -194,10 +202,24 @@ const login = async (username: string, password: string) => {
   }
 }
 
+const csrfRetry = async (fn: () => Promise<AuthInfo>) => {
+  try { return await fn() }
+  catch (e) {
+    if (!isCsrfRejection(e)) throw e
+    await me()
+    return fn()
+  }
+}
+
 export const api = {
   me,
   login,
   logout: () => jsonPost('/api/auth/logout'),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    csrfRetry(() => jsonPost('/api/auth/change-password', { currentPassword, newPassword })),
+  setupStatus: () => request<{ available: boolean }>('/api/setup/status'),
+  setup: (body: { token: string; displayName: string; email: string; password: string }) =>
+    csrfRetry(() => jsonPost('/api/setup', body)),
   properties: (p: SearchParams) => request<Paged<PropertySummary>>(`/api/properties${qs(p)}`),
   property: (id: string | number) =>
     /^\d+$/.test(String(id)) ? request<PropertyDetail>(`/api/properties/${id}`) : Promise.reject(new ApiError('Property not found.', 404)),

@@ -32,7 +32,7 @@ public static class ProductionChecks
             problems.Add($"Mail:PublicSiteUrl is '{mail.PublicSiteUrl}': links in emails would point at localhost. Set it to the public https URL.");
 
         if (!adminLoginEnabled)
-            problems.Add("Admin login is disabled (no Admin:PasswordHash / strong Admin:Password): nobody can sign in to the staff pages or run a manual sync.");
+            problems.Add("Admin login is unavailable: nobody can sign in to the staff pages because there is no administrator account and neither Setup:Token (first-admin page) nor Admin:PasswordHash is set.");
 
         if (string.IsNullOrWhiteSpace(allowedHosts) || allowedHosts.Split(';', StringSplitOptions.TrimEntries).Contains("*"))
             problems.Add("AllowedHosts is '*': the site answers for any Host header. Set AllowedHosts to your domain(s), e.g. 'www.example.com.au;example.com.au'.");
