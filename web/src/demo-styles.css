@@ -853,6 +853,7 @@ textarea {
 }
 
 .agent-card {
+  overflow-wrap: anywhere;
   padding: 1rem;
 }
 
@@ -1343,6 +1344,11 @@ textarea {
   .shortcut-grid,
   .two-col {
     grid-template-columns: 1fr;
+  }
+
+  /* minmax(0, ...) lets a long email or listing address wrap instead of widening the page */
+  .agent-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .section-heading,
