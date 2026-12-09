@@ -7,6 +7,15 @@ import { API, expect, ids, signIn, test } from './helpers'
 
 const outbox = join(tmpdir(), 'propertysite-e2e', 'outbox', 'sent')
 const emls = () => (existsSync(outbox) ? readdirSync(outbox).filter((f) => f.endsWith('.eml')) : [])
+// A file that is missing, half written or being replaced simply does not match yet; the caller keeps polling.
+const carriesBoth = (file: string, applicant: string) => {
+  try {
+    const text = readFileSync(join(outbox, file), 'utf8')
+    return text.includes(applicant) && /id\.pdf/.test(text) && /payslip\.pdf/.test(text)
+  } catch {
+    return false
+  }
+}
 const pdf = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.4\n% ${name}\n%%EOF`) })
 
 test.describe('journeys', () => {
@@ -132,10 +141,10 @@ test.describe('journeys', () => {
 
   test('apply with two PDFs sends the application and produces an .eml', async ({ page }) => {
     const i = await ids()
-    const before = emls().length
+    const applicant = `applicant-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`
     await page.goto(`/property/${i.rent}/apply`)
     await page.getByLabel('Full name *').fill('Test Applicant')
-    await page.getByLabel('Email *').fill('applicant@example.test')
+    await page.getByLabel('Email *').fill(applicant)
     await page.getByLabel('Mobile *').fill('0400000000')
     await page.locator('#docs').setInputFiles([pdf('id.pdf'), pdf('payslip.pdf')])
     await expect(page.locator('.file-list li')).toHaveCount(2)
@@ -147,9 +156,11 @@ test.describe('journeys', () => {
     await page.locator('label.privacy input[type=checkbox]').check()
     await page.getByRole('button', { name: 'Submit application' }).click()
     await expect(page.getByRole('heading', { name: 'Your application has been sent' })).toBeVisible({ timeout: 20_000 })
-    await expect.poll(() => emls().length, { timeout: 20_000 }).toBeGreaterThan(before)
-    const files = emls().map((f) => readFileSync(join(outbox, f), 'utf8'))
-    expect(files.some((t) => /id\.pdf/.test(t) && /payslip\.pdf/.test(t)), 'an email carries both PDFs').toBe(true)
+    // The outbox folder is shared with every other test and worker, and the applicant confirmation is a separate mail,
+    // so wait for this test's own message (unique applicant address) carrying both PDFs instead of counting files.
+    await expect
+      .poll(() => emls().some((f) => carriesBoth(f, applicant)), { timeout: 30_000, message: 'an email for this application carries both PDFs' })
+      .toBe(true)
   })
 
   test('apply rejects a disallowed file type', async ({ page }) => {
