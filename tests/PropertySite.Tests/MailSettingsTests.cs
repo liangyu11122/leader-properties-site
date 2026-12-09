@@ -54,6 +54,7 @@ public class MailSettingsTests : IDisposable
             b.UseSetting("Admin:ApiKey", "scheduler-key");
             b.UseSetting("Mail:Mode", "Pickup");
             b.UseSetting("Mail:OutboxPath", Path.Combine(_dir, "outbox"));
+            b.UseSetting("Mail:PollSeconds", "2");
             b.ConfigureLogging(l => l.AddProvider(_logs));
         });
         _disposables.Add(f);
@@ -327,6 +328,92 @@ public class MailSettingsTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, fix.StatusCode);
         Assert.Equal(SmtpPassword, third.Services.GetRequiredService<IOptionsMonitor<MailOptions>>().CurrentValue.Smtp.Password);
         Assert.False((await admin3.GetFromJsonAsync<JsonElement>("/api/admin/settings/mail")).GetProperty("passwordNeedsReentry").GetBoolean());
+    }
+
+    private static MultipartFormDataContent ApplicationForm(string applicantEmail)
+    {
+        var c = new MultipartFormDataContent
+        {
+            { new StringContent("Jo Smith"), "fullName" }, { new StringContent(applicantEmail), "email" }, { new StringContent("0400 000 000"), "mobile" },
+            { new StringContent("2027-01-10"), "moveInDate" }, { new StringContent("2"), "adults" }, { new StringContent("true"), "privacyAccepted" }
+        };
+        var file = new ByteArrayContent(System.Text.Encoding.ASCII.GetBytes("%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF"));
+        file.Headers.ContentType = new("application/pdf");
+        c.Add(file, "documents", "id.pdf");
+        return c;
+    }
+
+    private static async Task<IReadOnlyList<FakeSmtpServer.Received>> WaitForMailAsync(FakeSmtpServer smtp, int count)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(40);
+        while (smtp.Messages.Count < count && DateTime.UtcNow < deadline) await Task.Delay(200);
+        return smtp.Messages;
+    }
+
+    [Fact]
+    public async Task An_application_is_delivered_through_the_smtp_server_saved_in_settings()
+    {
+        var f = NewFactory();
+        using var smtp = StartSmtp();
+        var (admin, me) = await StaffAsync(f, "Admin", "admin@example.test");
+        var propertyId = await SeedRentalAsync(f);
+
+        // 1. An administrator points the site at the SMTP server in Settings (applicant confirmation on).
+        var save = await admin.SendAsync(Req(HttpMethod.Put, "/api/admin/settings/mail", me.CsrfToken, Settings(smtp)));
+        Assert.Equal(HttpStatusCode.OK, save.StatusCode);
+
+        // 2. A visitor submits the real multipart form with a PDF. No test code sends or dispatches anything: the background outbox does.
+        var visitor = f.CreateClient();
+        var res = await visitor.PostAsync($"/api/properties/{propertyId}/applications", ApplicationForm("jo.applicant@example.test"));
+        Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
+        var mail = await WaitForMailAsync(smtp, 2);
+        Assert.Equal(2, mail.Count);
+
+        var toAgent = Assert.Single(mail, m => m.To.Contains("ann.agent@example.test"));
+        Assert.StartsWith("<noreply@example.test>", toAgent.From);
+        Assert.Equal(SmtpPassword, toAgent.Password);
+        var parsed = MimeMessage.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(toAgent.Raw)));
+        Assert.Equal("jo.applicant@example.test", parsed.ReplyTo.Mailboxes.Single().Address);
+        var pdf = Assert.Single(parsed.Attachments.OfType<MimePart>());
+        Assert.Equal("id.pdf", pdf.FileName);
+        using (var ms = new MemoryStream()) { pdf.Content!.DecodeTo(ms); Assert.StartsWith("%PDF-1.4", System.Text.Encoding.ASCII.GetString(ms.ToArray())); }
+
+        var confirmation = Assert.Single(mail, m => m.To.Contains("jo.applicant@example.test"));
+        Assert.Contains("Subject:", confirmation.Raw);
+
+        // 3. The password is in neither the logs nor the outbox rows.
+        using (var scope = f.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var rows = await db.OutboxMessages.AsNoTracking().ToListAsync();
+            Assert.All(rows, r => Assert.Equal(PropertySite.Api.Domain.OutboxStatus.Sent, r.Status));
+            Assert.Equal(2, rows.Count);
+            var dump = JsonSerializer.Serialize(rows);
+            Assert.DoesNotContain(SmtpPassword, dump);
+            Assert.All(rows, r => Assert.Equal("Smtp", r.DeliveredVia));
+        }
+        Assert.DoesNotContain(SmtpPassword, string.Join('\n', _logs.Messages));
+
+        // 4. With test mode on (RedirectAllTo) the next application goes to the redirect address instead of the real agent and applicant.
+        await admin.SendAsync(Req(HttpMethod.Put, "/api/admin/settings/mail", me.CsrfToken, Settings(smtp, password: null, redirect: "qa@example.test")));
+        var second = await visitor.PostAsync($"/api/properties/{propertyId}/applications", ApplicationForm("other.applicant@example.test"));
+        Assert.Equal(HttpStatusCode.Accepted, second.StatusCode);
+        var all = await WaitForMailAsync(smtp, 4);
+        Assert.Equal(4, all.Count);
+        foreach (var m in all.Skip(2)) Assert.Equal(["qa@example.test"], m.To);
+        Assert.DoesNotContain(all.Skip(2), m => m.To.Contains("ann.agent@example.test") || m.To.Contains("other.applicant@example.test"));
+        Assert.DoesNotContain(SmtpPassword, string.Join('\n', _logs.Messages));
+    }
+
+    private static async Task<int> SeedRentalAsync(WebApplicationFactory<Program> f)
+    {
+        var p = new PropertySite.Api.Domain.Property { ExternalId = "R-SMTP", ListingType = PropertySite.Api.Domain.ListingType.Rent, Suburb = "Burwood", State = "NSW", Postcode = "2134", StreetNo = "1", StreetName = "Test", StreetType = "St", Price = 600 };
+        p.Agents.Add(new PropertySite.Api.Domain.PropertyAgent { Name = "Ann Agent", Email = "ann.agent@example.test" });
+        using var scope = f.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Properties.Add(p);
+        await db.SaveChangesAsync();
+        return p.Id;
     }
 
     private sealed class CapturingLogs : ILoggerProvider

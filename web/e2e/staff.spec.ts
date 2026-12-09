@@ -115,31 +115,115 @@ test.describe('staff accounts and roles', () => {
       await expect(page).toHaveURL(/\/admin\/settings$/)
       await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Email', exact: true }).first()).toBeVisible()
-      await expect(page.getByLabel('SMTP server')).toBeVisible()
-      await expect(page.getByLabel('Password')).toHaveValue('')
+      const mail = page.locator('#email')
+      await expect(mail.getByLabel('SMTP server')).toBeVisible()
+      await expect(mail.getByLabel('Password')).toHaveValue('')
 
       // Nothing sticks out of the viewport.
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       expect(overflow).toBeLessThanOrEqual(0)
       for (const name of ['SMTP server', 'Port', 'From address', 'Default recipient']) {
-        const box = await page.getByLabel(name).first().boundingBox()
+        const box = await mail.getByLabel(name).first().boundingBox()
         expect(box!.x).toBeGreaterThanOrEqual(0)
         expect(box!.x + box!.width, name).toBeLessThanOrEqual(size.width + 0.5)
       }
 
       // A bad value is refused field by field and nothing is saved.
-      await page.getByLabel('From address').fill('not-an-address')
-      await page.getByRole('button', { name: 'Save email settings' }).click()
+      await mail.getByLabel('From address').fill('not-an-address')
+      await mail.getByRole('button', { name: 'Save email settings' }).click()
       await expect(page.getByText('Enter one valid email address.')).toBeVisible()
 
       // The test email reports what really happened (Pickup mode: saved as a file, not sent).
-      await page.getByRole('button', { name: 'Discard changes' }).click()
-      await page.getByRole('button', { name: 'Send test email' }).click()
+      await mail.getByRole('button', { name: 'Discard changes' }).click()
+      await mail.getByRole('button', { name: 'Send test email' }).click()
       await expect(page.getByText(/not sent|Saved as a file/i).first()).toBeVisible()
       const shown = await page.request.get('/api/admin/settings/mail')
       expect((await shown.text()).toLowerCase()).not.toContain('"password"')
     })
   }
+
+  for (const size of SIZES) {
+    test(`admin sees Property feed, Users and Suburb information and they fit - ${size.name}`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await signInAs(page, admin.email)
+      await page.getByRole('region', { name: 'Staff session' }).getByRole('link', { name: 'Settings' }).click()
+      for (const h of ['Property feed', 'Users', 'Suburb information']) {
+        await expect(page.getByRole('heading', { name: h, exact: true })).toBeVisible()
+      }
+      const feed = page.locator('#feed')
+      await expect(feed.getByLabel('Password')).toHaveValue('')
+
+      // The feed test is a read-only listing and reports the real result.
+      await feed.getByRole('button', { name: 'Test connection' }).click()
+      await expect(feed.getByRole('status').or(feed.getByRole('alert')).first()).toBeVisible()
+
+      // Our own account is listed, and the whole page fits the viewport.
+      await expect(page.locator('#users').getByText(admin.email)).toBeVisible()
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      expect(overflow).toBeLessThanOrEqual(0)
+      for (const sel of ['#feed', '#users', '#suburbs']) {
+        const box = await page.locator(sel).boundingBox()
+        expect(box!.x + box!.width, sel).toBeLessThanOrEqual(size.width + 0.5)
+      }
+    })
+  }
+
+  test('an admin adds a user, sees the temporary password once, and can disable them', async ({ page }) => {
+    await signInAs(page, admin.email)
+    await expect(page.getByRole('region', { name: 'Staff session' })).toContainText(`Hello ${admin.name}`)
+    await page.goto('/admin/settings')
+    const users = page.locator('#users')
+    const email = `dee.${stamp}.${Math.floor(Math.random() * 1e6)}@example.test`
+    await users.getByLabel('Name', { exact: true }).fill('Dee Newagent')
+    await users.getByLabel('Email (their sign-in)').fill(email)
+    await users.getByRole('button', { name: 'Add user' }).click()
+    const temp = await users.getByTestId('temp-password').innerText()
+    expect(temp.length).toBeGreaterThanOrEqual(10)
+    const row = users.getByTestId('user-row').filter({ hasText: email })
+    await expect(row).toContainText('must change password')
+
+    // The password is not kept anywhere in the page once hidden, and the list never carries it.
+    await users.getByRole('button', { name: 'Hide' }).click()
+    await expect(users.getByTestId('temp-password')).toHaveCount(0)
+    const list = await (await page.request.get('/api/admin/users')).text()
+    expect(list).not.toContain(temp)
+
+    await row.getByRole('button', { name: 'Disable' }).click()
+    await expect(row).toContainText('Disabled')
+    await row.getByRole('button', { name: 'Reset password' }).click()
+    await expect(users.getByTestId('temp-password')).toBeVisible()
+  })
+
+  test('an admin saves suburb information and it appears on the suburb page', async ({ page, browserName }) => {
+    await signInAs(page, admin.email)
+    await expect(page.getByRole('region', { name: 'Staff session' })).toContainText(`Hello ${admin.name}`)
+    await page.goto('/admin/settings')
+    const box = page.locator('#suburbs')
+    const select = box.locator('select')
+    const values = () => select.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value).filter(Boolean))
+    await expect.poll(async () => (await values()).length).toBeGreaterThan(0)
+    const options = await values()
+    const slug = options[(options.length - 1 - ['chromium', 'firefox', 'webkit'].indexOf(browserName) + options.length) % options.length]
+    await select.selectOption(slug)
+    const note = `Edited by an e2e test ${stamp}`
+    await box.getByLabel('Summary').fill(note)
+    await box.getByLabel('Population').fill('12345')
+    await box.getByLabel('Highlights (one per line)').fill('Close to the station\nLeafy streets')
+    await box.getByRole('button', { name: 'Save suburb information' }).click()
+    await expect(box.getByText(/^Saved /)).toBeVisible()
+    await page.goto(`/suburb/${slug}`)
+    await expect(page.getByText(note)).toBeVisible()
+  })
+
+  test('agents cannot reach the feed, users or suburb editing APIs', async ({ page }) => {
+    await signInAs(page, agent.email)
+    await expect(page.getByRole('region', { name: 'Staff session' })).toContainText(`Hello ${agent.name}`)
+    expect((await page.request.get('/api/admin/settings/feed')).status()).toBe(403)
+    expect((await page.request.get('/api/admin/users')).status()).toBe(403)
+    const me = await (await page.request.get('/api/auth/me')).json() as { csrfToken: string }
+    const put = await page.request.put('/api/admin/suburbs/anywhere/profile', { data: { suburb: 'X', state: 'NSW', postcode: '2000', highlights: [] }, headers: { 'X-CSRF-TOKEN': me.csrfToken } })
+    expect(put.status()).toBe(403)
+  })
 
   test('agents are turned away from the Settings page and its API', async ({ page }) => {
     await signInAs(page, agent.email)

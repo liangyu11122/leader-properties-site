@@ -4,6 +4,10 @@ import { api, ApiError, type MailSettings, type MailTestResult } from './api'
 import { useAuth } from './AuthContext'
 import { PageHero } from './PageHero'
 import { MailPanel, when } from './Pages'
+import { Field } from './SettingsField'
+import { FeedSettingsSection } from './SettingsFeed'
+import { UsersSection } from './SettingsUsers'
+import { SuburbProfileSection } from './SettingsSuburbs'
 
 interface Form {
   mode: string; host: string; port: string; security: string; username: string
@@ -17,17 +21,6 @@ const toForm = (s: MailSettings): Form => ({
   fromAddress: s.fromAddress, fromName: s.fromName, defaultTo: s.defaultTo, cc: s.cc ?? '', redirectAllTo: s.redirectAllTo ?? '',
   sendApplicantConfirmation: s.sendApplicantConfirmation,
 })
-
-function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <label className={error ? 'has-error' : undefined}>
-      {label}
-      {children}
-      {hint && <span className="hint">{hint}</span>}
-      {error && <span className="form-error" role="alert">{error}</span>}
-    </label>
-  )
-}
 
 /** Admin-only: the SMTP server and the other email settings, with a real "send test email". */
 function EmailSettings() {
@@ -199,7 +192,16 @@ export function SettingsPage() {
     <>
     <PageHero still eyebrow="Admin" title="Settings" variant={1} />
     <div className="admin-page settings-page">
+      <nav className="settings-nav" aria-label="Settings sections">
+        <a href="#feed">Property feed</a>
+        <a href="#email">Email</a>
+        <a href="#users">Users</a>
+        <a href="#suburbs">Suburb information</a>
+      </nav>
+      <FeedSettingsSection />
       <EmailSettings />
+      <UsersSection />
+      <SuburbProfileSection />
     </div>
     </>
   )

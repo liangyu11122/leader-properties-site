@@ -128,6 +128,37 @@ export interface MailSettingsInput {
 }
 export interface MailTestResult { ok: boolean; mode: string; to: string[]; redirected: boolean; detail: string | null; error: string | null; note: string | null }
 
+export interface FeedRun {
+  startedUtc: string; finishedUtc: string | null; success: boolean; trigger: string; source: string
+  filesFound: number; filesProcessed: number; filesFailed: number; listingsUpserted: number; message: string | null
+}
+export interface FeedSettings {
+  source: 'Sftp' | 'Local'
+  host: string; port: number; username: string; remotePath: string; intervalMinutes: number
+  passwordSet: boolean; passwordNeedsReentry: boolean
+  deleteRemoteAfterProcessing: boolean
+  localFolder: { path: string; exists: boolean; files: number }
+  origin: 'configuration' | 'settings'; updatedUtc: string | null; updatedBy: string | null
+  running: boolean; listings: number; lastRun: FeedRun | null
+  warnings: string[]
+  recentChanges: { atUtc: string; actor: string; action: string; detail: string | null }[]
+}
+export interface FeedSettingsInput {
+  source: string; host: string; port: number; username: string; remotePath: string; intervalMinutes: number
+  password?: string | null; clearPassword?: boolean
+}
+export interface FeedTestResult { ok: boolean; source: string; files: number; feedFiles: number; sample: string[]; error: string | null }
+
+export interface StaffUser {
+  id: number; email: string; displayName: string; role: 'Admin' | 'Agent'; isActive: boolean
+  mustChangePassword: boolean; createdUtc: string; lastLoginUtc: string | null
+}
+export interface StaffUserWithPassword { user: StaffUser; temporaryPassword: string }
+export interface SuburbProfileInput {
+  suburb: string; state: string; postcode: string; summary: string | null; population: number | null; medianAge: number | null
+  ownerOccupiedPercent: number | null; rentersPercent: number | null; highlights: string[]
+}
+
 export type SearchParams = Record<string, string | number | undefined | null>
 
 function qs(params: SearchParams) {
@@ -229,6 +260,9 @@ const csrfRetry = async (fn: () => Promise<AuthInfo>) => {
   }
 }
 
+const sendJson = <T,>(url: string, method: string, body?: unknown) =>
+  request<T>(url, { method, headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken }, body: body === undefined ? undefined : JSON.stringify(body) })
+
 export const api = {
   me,
   login,
@@ -263,6 +297,14 @@ export const api = {
   sendTestEmail: (to?: string) =>
     request<MailTestResult>('/api/admin/settings/mail/test', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken }, body: JSON.stringify({ to: to || undefined }) }),
   syncStatus: () => request<SyncStatus>('/api/admin/sync/status'),
+  feedSettings: () => request<FeedSettings>('/api/admin/settings/feed'),
+  saveFeedSettings: (body: FeedSettingsInput) => sendJson<FeedSettings>('/api/admin/settings/feed', 'PUT', body),
+  testFeed: (body?: FeedSettingsInput) => sendJson<FeedTestResult>('/api/admin/settings/feed/test', 'POST', body ?? {}),
+  users: () => request<StaffUser[]>('/api/admin/users'),
+  createUser: (body: { displayName: string; email: string; role: string }) => sendJson<StaffUserWithPassword>('/api/admin/users', 'POST', body),
+  updateUser: (id: number, body: { role?: string; isActive?: boolean; displayName?: string }) => sendJson<StaffUser>(`/api/admin/users/${id}`, 'PUT', body),
+  resetUserPassword: (id: number) => sendJson<StaffUserWithPassword>(`/api/admin/users/${id}/reset-password`, 'POST'),
+  saveSuburbProfile: (slug: string, body: SuburbProfileInput) => sendJson<void>(`/api/admin/suburbs/${encodeURIComponent(slug)}/profile`, 'PUT', body),
   syncNow: (force: boolean) =>
     request<SyncRun>(`/api/admin/sync${qs({ force: force ? 'true' : undefined })}`, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken } }),
 }

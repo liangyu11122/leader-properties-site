@@ -144,7 +144,7 @@ The detail page's "What's around" block replaces the old Location iframe and sho
 
 Every rental detail page has a prominent **Apply for this property** button (next to the inspection times and in the sticky contact card) opening `/property/{id}/apply`: contact details, tenancy, employment, a required privacy-notice checkbox (`/privacy`, placeholder text for legal review) and up to 10 documents (PDF/JPG/PNG, 10 MB each, 15 MB total). `POST /api/properties/{id}/applications` (multipart) validates everything server-side (extension allow-list **and** magic bytes, size limits, sanitised names, per-IP rate limit `Applications:PerIpPerHour`, hidden honeypot field, optional Cloudflare Turnstile via `Applications:TurnstileSecret`), stores the application record (fields and attachment name/size/sha256, never the file bytes) and queues an email to the listing agent (from the feed; otherwise `Mail:DefaultTo`) with the documents attached and Reply-To set to the applicant. The applicant gets a reference such as `APP-20261207-7AE8C0`. Property, agent and contact enquiries use the same queue.
 
-**How email is sent.** Every message goes into a database *outbox* and a background service sends it with retry/backoff (1, 5, 15, 60 min, up to `Mail:MaxAttempts`), so a mail outage never loses an enquiry or application. Attachments wait in `App_Data/outbox/attachments` (not served publicly, deleted once sent; failed ones after `Mail:FailedRetentionDays`). `/admin/settings` (**Settings**, admins only) is where the email settings are changed (see below); `/admin` keeps the feed sync and the nearby-places tools. **How email is sent.** Every message goes into a database *outbox* and a background service sends it with retry/backoff (1, 5, 15, 60 min, up to `Mail:MaxAttempts`), so a mail outage never loses an enquiry or application. Attachments wait in `App_Data/outbox/attachments` (not served publicly, deleted once sent; failed ones after `Mail:FailedRetentionDays`). The Settings page also shows the outbox (pending/sent/failed counts, recent messages with the last error, *Retry failed*).
+**How email is sent.** Every message goes into a database *outbox* and a background service sends it with retry/backoff (1, 5, 15, 60 min, up to `Mail:MaxAttempts`), so a mail outage never loses an enquiry or application. Attachments wait in `App_Data/outbox/attachments` (not served publicly, deleted once sent; failed ones after `Mail:FailedRetentionDays`). `/admin/settings` (**Settings**, admins only) is where the email settings are changed (see below); `/admin` keeps the feed sync and the nearby-places tools. The Settings page also shows the outbox (pending/sent/failed counts, recent messages with the last error, *Retry failed*).
 
 ### Settings > Email (Admin only)
 
@@ -154,7 +154,7 @@ Mode (Smtp / Pickup / Off), SMTP server, port, security, username, **password (w
 * **The password is never returned** by any API (only "password set") and is stored encrypted with ASP.NET Data Protection. The key ring lives in `<data>/keys` (Fly: `/data/keys`), which must persist across deploys like the database. If the key ring is ever lost, the app does not crash: the password is treated as unset, a warning appears, and an admin enters it again.
 * Humans only: the machine `X-Admin-Key` is rejected on these endpoints; agents get 403.
 * Port 25 is blocked on Fly.io and most clouds: use 587 (STARTTLS) or 465 (SSL).
-* Proven in tests: `MailSettingsTests` runs the real MailKit sender against a loopback SMTP server over STARTTLS and implicit TLS with AUTH and a PDF attachment, plus authorization, secrecy, immediate effect and the lost-key-ring case.
+* Proven in tests: `MailSettingsTests` runs the real MailKit sender against a loopback SMTP server over STARTTLS and implicit TLS with AUTH and a PDF attachment, plus authorization, secrecy, immediate effect and the lost-key-ring case. One combined test chains the whole path: SMTP configured through the Settings API, a real multipart application with a PDF posted to `/api/properties/{id}/applications`, the real background outbox sending it, and the fake SMTP server receiving the agent mail (Reply-To = applicant, PDF attached, or the redirect address when one is set) and the applicant confirmation, with the password absent from the outbox rows and logs.
 
 | `Mail:Mode` | Effect |
 |---|---|
@@ -162,7 +162,24 @@ Mode (Smtp / Pickup / Off), SMTP server, port, security, username, **password (w
 | `Smtp` | Sends through your SMTP server using MailKit (MIT). |
 | `Off` | Messages stay queued. |
 
-**Go live with Gmail (testing)**
+### Settings > Property feed (Admin only)
+
+Source (SFTP or Local sample folder), SFTP host, port, username, **password (write-only)**, folder on the server, and how often to check (minutes). Below the form: the last sync (time, result, error), a **Sync now** button, **Test connection**, and a short history of who changed what.
+
+* **Test connection** is read-only: it lists the folder with the values currently on the screen (leave the password empty to use the saved one) and reports how many files and feed files it found, or a plain, sanitised error ("could not connect", "server did not accept the username and password", "folder not found"). It never uploads, renames or deletes anything.
+* **Stored in the database and applied immediately.** Saved values override `Feed:*` / `Feed__Sftp__*` configuration (including the interval); the configuration and the Fly secrets stay the fallback. Saving wakes the sync loop, so a sync starts straight away with the new values. The password is encrypted with the same Data Protection key ring as the SMTP password and is never returned by any API; if the key ring is lost it is treated as unset and must be entered again.
+* `Feed:Sftp:DeleteRemoteAfterProcessing` stays configuration-only (shown read-only) so nobody can switch on deleting files from the agency's server by accident.
+* **Startup warning:** in Production, if the source is Local and the sample folder is missing or empty, the app logs a loud "NO LISTINGS" error and the panel shows it too, so a site that silently shows zero listings is obvious.
+
+### Settings > Users (Admin only)
+
+List, add, disable/enable, change role (Admin or Agent) and reset password. A new user or a reset gets a **temporary password shown once**; the person must choose their own at first sign-in. The last active administrator can never be disabled or demoted. Role and active changes apply on the person's next request.
+
+### Settings > Suburb information (Admin only)
+
+Choose a suburb and edit its summary, population, median age, owner-occupied and renter percentages and highlights (one per line). Listing counts and prices on the suburb page still come from the feed.
+
+### Email: go live with Gmail (testing)
 1. Turn on 2-Step Verification for the Google account, then create an **App Password** at https://myaccount.google.com/apppasswords (16 characters).
 2. Run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\set-mail-secrets.ps1`. It asks for the username (the full Gmail address), the App Password and a *test recipient*, and stores them in user-secrets (nothing in git, nothing printed). While a test recipient is set, **all** mail is redirected there with a `[TEST]` subject, so real agents are never emailed by accident.
 3. Restart the API, open **Settings** (`/admin/settings`), click **Send test email**, then submit an application on a rental. (You can also enter the SMTP details there instead of using the script.)

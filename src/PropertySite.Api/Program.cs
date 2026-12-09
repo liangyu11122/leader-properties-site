@@ -52,7 +52,10 @@ builder.Services.Configure<MailOptions>(builder.Configuration.GetSection(MailOpt
 // Email settings saved by an administrator (Settings > Email) are layered over the configuration values.
 builder.Services.AddSingleton<SettingSecrets>();
 builder.Services.AddSingleton<MailSettingsStore>();
+builder.Services.AddSingleton<FeedSettingsStore>();
 builder.Services.AddOptions<MailOptions>().PostConfigure<MailSettingsStore>((o, store) => store.Overlay(o));
+builder.Services.AddOptions<FeedOptions>().PostConfigure<FeedSettingsStore>((o, store) => store.Overlay(o));
+builder.Services.AddOptions<SyncOptions>().PostConfigure<FeedSettingsStore>((o, store) => store.Overlay(o));
 builder.Services.Configure<ApplicationOptions>(builder.Configuration.GetSection(ApplicationOptions.Section));
 
 builder.Services.AddSingleton<DataPaths>();
@@ -87,11 +90,10 @@ builder.Services.AddHostedService<NearbyEnrichmentBackgroundService>();
 
 // Feed source: pick via Feed:Source ("Local" for demo, "Sftp" for the real agency feed)
 builder.Services.AddSingleton<LocalFolderFeedSource>();
+builder.Services.AddSingleton<Func<Renci.SshNet.ConnectionInfo, Renci.SshNet.ISftpClient>>(_ => info => new Renci.SshNet.SftpClient(info));
 builder.Services.AddSingleton<SftpFeedSource>();
-builder.Services.AddSingleton<IFeedSource>(sp =>
-    sp.GetRequiredService<IOptions<FeedOptions>>().Value.Source.Equals("Sftp", StringComparison.OrdinalIgnoreCase)
-        ? sp.GetRequiredService<SftpFeedSource>()
-        : sp.GetRequiredService<LocalFolderFeedSource>());
+// Settings > Property feed (saved in the database) can switch the source at runtime, so it is chosen on every call.
+builder.Services.AddSingleton<IFeedSource, ConfiguredFeedSource>();
 
 // Parsers are tried in this order. Add a new IFeedParser here when the real template format is known.
 builder.Services.AddSingleton<IFeedParser, ReaxmlFeedParser>();
@@ -171,6 +173,7 @@ using (var scope = app.Services.CreateScope())
     // (the setting is stored in the database file, so it sticks).
     db.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
     app.Services.GetRequiredService<MailSettingsStore>().Load();
+    app.Services.GetRequiredService<FeedSettingsStore>().Load();
 }
 
 if (!app.Environment.IsDevelopment())
@@ -183,8 +186,14 @@ if (!app.Environment.IsDevelopment())
         setupOpen = !anyAdmin && (o.GetRequiredService<IOptions<SetupOptions>>().Value.Token ?? "").Length >= SetupOptions.MinTokenLength;
     }
     if (setupOpen) app.Logger.LogWarning("First-admin setup is OPEN: the owner can create the first administrator at /setup using the Setup:Token link. Remove Setup__Token once done.");
+    var feedNow = o.GetRequiredService<IOptionsMonitor<FeedOptions>>().CurrentValue;
+    foreach (var warning in FeedWarnings.Evaluate(false, feedNow, app.Environment.ContentRootPath, o.GetRequiredService<FeedSettingsStore>().Current.PasswordLost))
+    {
+        if (warning.Contains("NO LISTINGS", StringComparison.Ordinal)) app.Logger.LogError("FEED: {Problem}", warning);
+        else app.Logger.LogWarning("FEED: {Problem}", warning);
+    }
     ProductionChecks.Report(
-        ProductionChecks.Evaluate(false, o.GetRequiredService<IOptions<FeedOptions>>().Value, o.GetRequiredService<IOptionsMonitor<MailOptions>>().CurrentValue,
+        ProductionChecks.Evaluate(false, feedNow, o.GetRequiredService<IOptionsMonitor<MailOptions>>().CurrentValue,
             o.GetRequiredService<AdminCredentials>().Enabled || anyAdmin || setupOpen, app.Configuration["AllowedHosts"], o.GetRequiredService<IOptions<NearbyOptions>>().Value),
         app.Configuration.GetValue<bool>(ProductionChecks.FailOnUnsafeKey), app.Logger);
 }
