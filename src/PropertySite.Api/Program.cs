@@ -29,7 +29,10 @@ if (args.Length >= 1 && args[0] == "healthcheck")
     try
     {
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
-        Environment.ExitCode = (await client.GetAsync(url)).IsSuccessStatusCode ? 0 : 1;
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        var hostHeader = HealthCheckHost.From(Environment.GetEnvironmentVariable("AllowedHosts"));
+        if (hostHeader != null) request.Headers.Host = hostHeader;
+        Environment.ExitCode = (await client.SendAsync(request)).IsSuccessStatusCode ? 0 : 1;
     }
     catch { Environment.ExitCode = 1; }
     return;

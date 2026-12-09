@@ -11,6 +11,7 @@ public static class ForwardedHeadersSetup
     {
         o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
         o.ForwardLimit = Math.Max(1, s.ForwardLimit);
+        if (!string.IsNullOrWhiteSpace(s.ClientIpHeader)) o.ForwardedForHeaderName = s.ClientIpHeader.Trim();
         foreach (var raw in s.Trusted.SelectMany(t => (t ?? "").Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)))
         {
             if (raw.Contains('/'))

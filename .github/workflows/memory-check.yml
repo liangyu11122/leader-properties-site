@@ -1,0 +1,41 @@
+name: Memory check
+
+# Manual measurement of the site's peak memory on a 256 MB machine (see deploy/memory-check.sh): a full feed sync with 120 big photos
+# (24 and 6 megapixels) plus the school-data import, in a container limited to 256 MB without swap. Not part of normal CI.
+# Result of the last run: parallelism 1 peaks at about 128 MB of anonymous memory, parallelism 2 at about 178 MB.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  memory:
+    name: memory (image parallelism ${{ matrix.par }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        par: ["1", "2"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: leader-properties-site:mem
+          cache-from: type=gha
+      - name: Install Pillow
+        run: python3 -m pip install --user pillow
+      - name: Measure
+        shell: bash
+        run: bash deploy/memory-check.sh leader-properties-site:mem "${{ matrix.par }}" 2>&1 | tee memory.txt
+      - name: Summary
+        if: always()
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 12 memory.txt >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

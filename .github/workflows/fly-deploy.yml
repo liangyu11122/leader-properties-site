@@ -1,0 +1,63 @@
+name: Deploy to Fly.io
+
+# Deploys the commit that just passed CI on main. Does nothing unless the repository variable FLY_DEPLOY_ENABLED is "true".
+# Settings > Secrets and variables > Actions:
+#   variable FLY_DEPLOY_ENABLED = true
+#   secret   FLY_API_TOKEN      (fly tokens create deploy -a leader-properties-site)
+# Only runs from this repository's own main branch (workflow_run uses the default-branch workflow file and secrets are never
+# exposed to fork pull requests). The app's own settings and passwords are Fly secrets, never in the repo.
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: fly-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to Fly.io
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: >-
+      vars.FLY_DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      REF_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      APP_URL: https://leader-properties-site.fly.dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REF_SHA }}
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Deploy (remote build, one machine only)
+        run: flyctl deploy --remote-only --ha=false --yes
+
+      - name: Smoke check
+        run: |
+          for i in $(seq 1 30); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "$APP_URL/health" || true)"
+            echo "health -> $code"
+            [ "$code" = 200 ] && break
+            sleep 5
+          done
+          [ "$code" = 200 ]
+          curl -fsS "$APP_URL/" | grep -q '<div id="root">'
+          curl -fsS "$APP_URL/api/site" >/dev/null
+
+      - name: Show machines
+        if: always()
+        run: flyctl status || true

@@ -204,8 +204,37 @@ Sanitised copies of the first two files are in `tests/PropertySite.Tests/Feeds/`
 3. Re-run with `POST /api/admin/sync?force=true` to reprocess already-seen files.
 4. Switch `Feed:Source` to `Sftp` (see above).
 
-## Go live
+## Deploy on Fly.io (main hosting path)
 
+The site runs as one small machine on [Fly.io](https://fly.io) in Sydney, app `leader-properties-site` (https://leader-properties-site.fly.dev). The VPS guide under "Go live" below is an optional alternative.
+
+**What is in the repository.** `fly.toml` (replaces the file Fly generated; the branch `flyio-new-files` is not needed) and `.github/workflows/fly-deploy.yml`. `fly.toml` holds no secrets: only `Feed__Source=Sftp`, `Storage__DataPath=/data`, `AllowedHosts`, proxy settings, and the machine size. One machine, always on (the 5-minute feed sync runs inside the site), one 3 GB volume mounted at `/data` that holds the database, photos and school data. Never run two machines: each gets its own volume and the SQLite database must not be split.
+
+**Secrets (set once by the owner or admin, never in the repo).** `fly secrets set ...` for:
+
+| Secret | Meaning |
+|---|---|
+| `Feed__Sftp__Host` | SFTP host name |
+| `Feed__Sftp__Port` | `22` |
+| `Feed__Sftp__RemotePath` | folder that Reapit writes to |
+| `Feed__Sftp__Username` | SFTP user |
+| `Feed__Sftp__Password` | SFTP password |
+
+Later, if needed: `Admin__PasswordHash` (staff login, see "Admin sign-in"), `Mail__Mode=Smtp` plus `Mail__Smtp__*` and `Mail__PublicSiteUrl` (without these, enquiry and application emails are only written to `/data/outbox`; they are not sent; use ports 587/465, Fly blocks port 25). Fly restarts the machine when secrets change.
+
+**One-time school data.** `fly ssh console -C "/app/docker-entrypoint.sh import-school-data"` downloads the catchment data into `/data` (run it through the entrypoint so the files belong to the app user).
+
+**Auto-deploy.** In GitHub: Settings, Secrets and variables, Actions: add the secret `FLY_API_TOKEN` (create it with `fly tokens create deploy -a leader-properties-site`) and the variable `FLY_DEPLOY_ENABLED` = `true`. From then on every push to `main` that passes CI is deployed by `fly-deploy.yml` (`flyctl deploy --remote-only --ha=false`, then a `/health` check). It can also be started by hand (Actions, Deploy to Fly.io, Run workflow). Fork pull requests never get the token. Set the variable to anything else to stop.
+
+**Cost in plain words.** Building images and the registry are free; you pay for machine time and the volume only, so the number of deploys does not matter. A 256 MB shared machine running all month plus 3 GB of volume is roughly US$2-3 in Sydney (volume US$0.15/GB/month), under the US$5 monthly allowance of the Free plan. Fly needs a card on file, otherwise machines stop after a few minutes. If a month's usage goes over the allowance, that whole month is billed at normal rates, so check the Fly dashboard's usage page now and then. **Memory (measured on GitHub's Linux machines in a container hard-limited to 256 MB, no swap):** a full feed sync of 120 big photos (24 and 6 megapixels) plus the school-data import peaks at about 128 MB of program memory with one photo decoded at a time (`Sync__ImageParallelism = "1"`, the setting in `fly.toml`), and about 178 MB with two. Without the memory settings in the `Dockerfile` (fixed glibc mmap threshold, few malloc arenas, GC conserve memory) the same run was killed for running out of memory, so those settings matter. 256 MB therefore fits with headroom, plus `swap_size_mb = 512` as a safety net. If the Fly dashboard ever shows the machine restarting from out-of-memory, change `[[vm]] memory` to `512mb` (roughly 60% more machine cost) and set `Sync__ImageParallelism` to `2`.
+
+**Roll back.** `fly releases -a leader-properties-site` lists releases and their images; `fly deploy -a leader-properties-site --image <image from the list> --ha=false` redeploys one. Or re-run the deploy workflow on an older commit. Data on the volume is not rolled back.
+
+**Custom domain.** `fly certs add www.example.com -a leader-properties-site`, add the DNS records Fly prints, then set `AllowedHosts` in `fly.toml` to `leader-properties-site.fly.dev;www.example.com` (keep the fly.dev name first: Fly's `/health` check uses it as its Host header) and deploy.
+
+**Behind Fly's proxy.** Fly sends the visitor's address in `Fly-Client-IP`; `fly.toml` trusts it only from Fly's private networks (`ForwardedHeaders__Trusted__0`, `ForwardedHeaders__ClientIpHeader`), so the rate limiter, login lockout and Secure cookies see the visitor. The container starts as root only to fix ownership of a fresh `/data` volume, then drops to the app user (`docker-entrypoint.sh`). CI runs `deploy/container-check.sh`: the image on a root-owned volume with a 256 MB limit, a forged Host refused, data and photos surviving a restart and a re-created container. `deploy/memory-check.sh` (manual workflow "Memory check") repeats the memory measurement.
+
+## Go live (optional: your own VPS instead of Fly.io)
 The .NET app cannot run on the agency's OVH account (Linux shared hosting: PHP/Node/Python/Ruby only). It needs its own server, typically a small Linux VPS (for example in Sydney) behind a TLS-terminating reverse proxy. OVH `www/In` simply stays Reapit's drop box; the site reads it over SFTP. Items marked **DECISION** need the user or the agency.
 
 ### Checklist (any host)

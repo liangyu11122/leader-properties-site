@@ -1,0 +1,57 @@
+# Fly.io configuration for the Leader Properties site. Public file: NO secrets and no feed (SFTP) details here.
+# The SFTP host, port, path, username and password are Fly secrets (see "Deploy on Fly.io" in README.md):
+#   fly secrets set Feed__Sftp__Host=... Feed__Sftp__Port=22 Feed__Sftp__RemotePath=... Feed__Sftp__Username=... Feed__Sftp__Password=...
+app = "leader-properties-site"
+primary_region = "syd"
+
+# Safety net on a small machine: the 5-minute feed sync decodes photos, and swap keeps a peak from killing the site.
+swap_size_mb = 512
+
+[build]
+  dockerfile = "Dockerfile"
+
+[deploy]
+  # One machine owns the single data volume (SQLite files, photos); it is replaced in place, never run twice.
+  strategy = "rolling"
+
+[env]
+  ASPNETCORE_ENVIRONMENT = "Production"
+  Storage__DataPath = "/data"
+  Feed__Source = "Sftp"
+  Site__PreviewReadOnly = "false"
+  # The site name(s) it answers for, separated by ";". To add a custom domain later: "leader-properties-site.fly.dev;www.example.com.au".
+  # Keep the fly.dev name FIRST: the health check below sends it as its Host header.
+  AllowedHosts = "leader-properties-site.fly.dev"
+  # Fly's proxy reaches the app from Fly's private networks and puts the visitor's address in Fly-Client-IP. Only requests from these
+  # networks are believed, so the rate limiter, the login lockout and Secure cookies see the visitor, not the proxy.
+  ForwardedHeaders__Trusted__0 = "172.16.0.0/12,10.0.0.0/8,fc00::/7"
+  ForwardedHeaders__ClientIpHeader = "Fly-Client-IP"
+  # Fewer photos decoded at once keeps memory low on the 256 MB machine.
+  Sync__ImageParallelism = "1"
+
+[[mounts]]
+  source = "data"
+  destination = "/data"
+  initial_size = "3gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Never stop: the feed sync runs inside the site every 5 minutes.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "40s"
+    [http_service.checks.headers]
+      Host = "leader-properties-site.fly.dev"
+
+[[vm]]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1

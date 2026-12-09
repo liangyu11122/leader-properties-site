@@ -85,6 +85,8 @@ public class ForwardedHeadersSettings
     public string[] Trusted { get; set; } = [];
     /// <summary>How many proxies in a chain are looked through (1 = a single reverse proxy).</summary>
     public int ForwardLimit { get; set; } = 1;
+    /// <summary>Header that carries the visitor's address instead of X-Forwarded-For, for platforms that set a sanitised single-value header (Fly.io: "Fly-Client-IP"). Empty = X-Forwarded-For. Still only honoured from a trusted proxy.</summary>
+    public string? ClientIpHeader { get; set; }
 }
 
 public class SiteOptions

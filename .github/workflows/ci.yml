@@ -145,43 +145,24 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Run the image in Production and check it
-        run: |
-          # Safe settings: sample feed mounted read-only, no email, no admin login, no outside calls.
-          data="$(mktemp -d)"; chmod 777 "$data"
-          docker run -d --name site -p 8080:8080 \
-            -v "$data:/data" -v "$PWD/sample-feed:/feed:ro" \
-            -e AllowedHosts='*' \
-            -e Feed__Source=Local -e Feed__Local__Path=/feed \
-            -e Sync__InitialDelaySeconds=1 -e Sync__MinFileAgeSeconds=0 -e Sync__DownloadRemoteImages=false \
-            -e Mail__Mode=Off -e Admin__PasswordHash= -e Geocoding__Enabled=false -e Nearby__Enabled=false \
-            leader-properties-site:ci
+      - name: Run the image like Fly does (root-owned volume, 256 MB, restricted host) and check it
+        run: bash deploy/container-check.sh leader-properties-site:ci
 
+      - name: Check the image also starts with the VPS-style settings (any host allowed)
+        run: |
+          data="$(mktemp -d)"
+          docker run -d --name site -p 8081:8080 -v "$data:/data" -v "$PWD/sample-feed:/feed:ro" \
+            -e AllowedHosts='*' -e Feed__Source=Local -e Feed__Local__Path=/feed \
+            -e Sync__InitialDelaySeconds=1 -e Mail__Mode=Off -e Admin__PasswordHash= -e Geocoding__Enabled=false -e Nearby__Enabled=false \
+            leader-properties-site:ci
           status=starting
           for i in $(seq 1 40); do
             status="$(docker inspect -f '{{.State.Health.Status}}' site)"
-            echo "health: $status"
             [ "$status" = healthy ] && break
-            [ "$(docker inspect -f '{{.State.Running}}' site)" = true ] || break
             sleep 3
           done
-          if [ "$status" != healthy ]; then docker logs site; exit 1; fi
-
-          curl -fsS http://localhost:8080/health
-          echo
-          curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
-          # the first sync runs a second after start; wait for the sample listings
-          total=0
-          for i in $(seq 1 30); do
-            total="$(curl -fsS http://localhost:8080/api/properties | python3 -c 'import json,sys; print(json.load(sys.stdin)["total"])')"
-            [ "$total" -gt 0 ] && break
-            sleep 2
-          done
-          echo "listings served by the container: $total"
-          [ "$total" -gt 0 ] || { docker logs site; exit 1; }
-          code="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8080/api/admin/sync)"
-          echo "unauthenticated admin sync -> $code"
-          [ "$code" = 401 ] || [ "$code" = 403 ]
+          [ "$status" = healthy ] || { docker logs site; exit 1; }
+          curl -fsS http://localhost:8081/health
 
       - name: Container logs
         if: always()

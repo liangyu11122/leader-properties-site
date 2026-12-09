@@ -63,11 +63,12 @@ public class ReverseProxyTests : IDisposable
 
     private HttpClient NewClient(Dictionary<string, string?>? extra = null) => NewFactory(extra).CreateClient();
 
-    private static HttpRequestMessage Req(HttpMethod m, string url, string peer, string? xff = null, string? proto = null, object? body = null, string? csrf = null)
+    private static HttpRequestMessage Req(HttpMethod m, string url, string peer, string? xff = null, string? proto = null, object? body = null, string? csrf = null, string? clientIp = null)
     {
         var r = new HttpRequestMessage(m, url);
         r.Headers.Add(FakePeerStartupFilter.Header, peer);
         if (xff != null) r.Headers.Add("X-Forwarded-For", xff);
+        if (clientIp != null) r.Headers.Add("Fly-Client-IP", clientIp);
         if (proto != null) r.Headers.Add("X-Forwarded-Proto", proto);
         if (csrf != null) r.Headers.Add("X-CSRF-TOKEN", csrf);
         if (body != null) r.Content = JsonContent.Create(body);
@@ -80,8 +81,46 @@ public class ReverseProxyTests : IDisposable
         return (await res.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("csrfToken").GetString()!;
     }
 
-    private static async Task<HttpStatusCode> BadLogin(HttpClient c, string csrf, string peer, string? xff, string user) =>
-        (await c.SendAsync(Req(HttpMethod.Post, "/api/auth/login", peer, xff, body: new { username = user, password = "wrong" }, csrf: csrf))).StatusCode;
+    private static async Task<HttpStatusCode> BadLogin(HttpClient c, string csrf, string peer, string? xff, string user, string? clientIp = null) =>
+        (await c.SendAsync(Req(HttpMethod.Post, "/api/auth/login", peer, xff, body: new { username = user, password = "wrong" }, csrf: csrf, clientIp: clientIp))).StatusCode;
+
+    private static readonly Dictionary<string, string?> FlySettings = new()
+    {
+        ["ForwardedHeaders:ClientIpHeader"] = "Fly-Client-IP",
+        ["ForwardedHeaders:Trusted:0"] = "172.16.0.0/12,fc00::/7",
+    };
+
+    [Theory]
+    [InlineData("172.19.0.2")]
+    [InlineData("fdaa:0:1234:a7b:1::2")]
+    public async Task Fly_client_ip_header_is_used_from_the_private_network_and_the_forwarded_for_value_is_ignored(string flyPeer)
+    {
+        var c = NewClient(FlySettings);
+        var csrf = await Csrf(c, "127.0.0.1");
+        // Changing X-Forwarded-For per request must not dodge the lockout: only Fly-Client-IP counts.
+        Assert.Equal(HttpStatusCode.Unauthorized, await BadLogin(c, csrf, flyPeer, "1.1.1.1", "f1", "198.51.100.7"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await BadLogin(c, csrf, flyPeer, "2.2.2.2", "f2", "198.51.100.7"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await BadLogin(c, csrf, flyPeer, "3.3.3.3", "f3", "198.51.100.7"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await BadLogin(c, csrf, flyPeer, "3.3.3.3", "f4", "198.51.100.8"));
+    }
+
+    [Fact]
+    public async Task Fly_client_ip_header_from_a_public_peer_is_ignored()
+    {
+        var c = NewClient(FlySettings);
+        var csrf = await Csrf(c, Stranger);
+        Assert.Equal(HttpStatusCode.Unauthorized, await BadLogin(c, csrf, Stranger, null, "g1", "1.1.1.1"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await BadLogin(c, csrf, Stranger, null, "g2", "2.2.2.2"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await BadLogin(c, csrf, Stranger, null, "g3", "3.3.3.3"));
+    }
+
+    [Fact]
+    public async Task Cookies_are_Secure_behind_the_Fly_proxy_that_sets_the_https_proto()
+    {
+        var f = NewFactory(FlySettings);
+        var res = await f.CreateClient().SendAsync(Req(HttpMethod.Get, "/api/auth/me", "172.19.0.2", proto: "https", clientIp: "198.51.100.7"));
+        Assert.Contains("secure", string.Join(";", res.Headers.GetValues("Set-Cookie")), StringComparison.OrdinalIgnoreCase);
+    }
 
     [Fact]
     public async Task Login_lockout_keys_on_the_forwarded_client_ip_when_the_peer_is_a_trusted_proxy()

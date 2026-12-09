@@ -1,5 +1,6 @@
-name: Deploy
+name: Deploy to own VPS (optional)
 
+# OPTIONAL alternative to Fly.io (see fly-deploy.yml, the main hosting path). Only needed if you rent your own Linux server.
 # UNTESTED until a real server exists. Does nothing unless the repository variable DEPLOY_ENABLED is "true".
 # Settings > Secrets and variables > Actions:
 #   variable DEPLOY_ENABLED = true
