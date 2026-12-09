@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { arrowKeys, Lightbox, useSwipe } from './Lightbox'
 import { useMedia, usePageHidden } from './useMedia'
 
@@ -7,6 +7,7 @@ export const STAGE = { interval: 5800, slide: 700 }
 
 const MAX_WIDTH = 1180
 const DOT_WINDOW = 12
+const PREVIEW_GAP = 8 // px, same as .stage-previews in site.css
 const mod = (a: number, n: number) => ((a % n) + n) % n
 
 type Dim = { w: number; h: number }
@@ -41,6 +42,9 @@ export function StageCarousel({ images, thumbs, title, label, panel, interval = 
   const [lightbox, setLightbox] = useState(false)
   const [dims, setDims] = useState<Record<number, Dim | null>>({})
   const [tdims, setTdims] = useState<Record<number, Dim>>({})
+  // How many full rows of preview thumbnails fit in what is left of the panel (all or nothing: never a cut-off thumbnail).
+  const [previewRows, setPreviewRows] = useState(2)
+  const previewBoxRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const hidden = usePageHidden()
   const reduced = useMedia('(prefers-reduced-motion: reduce)')
@@ -82,6 +86,24 @@ export function StageCarousel({ images, thumbs, title, label, panel, interval = 
     const t = setTimeout(() => setPos((p) => p + 1), interval)
     return () => clearTimeout(t)
   }, [advancing, pos, interval])
+
+  const hasPreviews = panel !== undefined && wide && n > 1
+  useLayoutEffect(() => {
+    const box = previewBoxRef.current
+    if (!hasPreviews || !box) return
+    const measure = () => {
+      const { width, height } = box.getBoundingClientRect()
+      if (!width) return // not laid out (e.g. jsdom): keep the default
+      const thumbH = (width - PREVIEW_GAP) / 2 / 1.5
+      const rows = height + 0.5 >= 2 * thumbH + PREVIEW_GAP ? 2 : height + 0.5 >= thumbH ? 1 : 0
+      setPreviewRows(rows)
+    }
+    measure()
+    if (typeof ResizeObserver !== 'function') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(box)
+    return () => ro.disconnect()
+  }, [hasPreviews])
 
   if (!n) return null
 
@@ -159,18 +181,20 @@ export function StageCarousel({ images, thumbs, title, label, panel, interval = 
             <div className="stage-panel">
               {panel}
               {previews.length > 0 && (
-                <div className="stage-previews">
-                  {previews.map((d) => {
-                    const j = mod(idx + d, n)
-                    const td = tdims[j]
-                    return (
-                      <button key={d} type="button" className="stage-preview" aria-label={`Show photo ${j + 1} of ${n}`}
-                        style={td ? { maxWidth: `${Math.min(td.w, Math.floor(td.h * 1.5))}px` } : undefined} onClick={() => goTo(j)}>
-                        <img src={thumbList[j]} alt="" loading="lazy" decoding="async"
-                          onLoad={(e) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget; if (w && h) setTdims((t) => (t[j]?.w === w ? t : { ...t, [j]: { w, h } })) }} />
-                      </button>
-                    )
-                  })}
+                <div className="stage-previews-box" ref={previewBoxRef}>
+                  <div className="stage-previews">
+                    {previews.slice(0, previewRows * 2).map((d) => {
+                      const j = mod(idx + d, n)
+                      const td = tdims[j]
+                      return (
+                        <button key={d} type="button" className="stage-preview" aria-label={`Show photo ${j + 1} of ${n}`}
+                          style={td ? { maxWidth: `${Math.min(td.w, Math.floor(td.h * 1.5))}px` } : undefined} onClick={() => goTo(j)}>
+                          <img src={thumbList[j]} alt="" loading="lazy" decoding="async"
+                            onLoad={(e) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget; if (w && h) setTdims((t) => (t[j]?.w === w ? t : { ...t, [j]: { w, h } })) }} />
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
               )}
             </div>

@@ -343,6 +343,23 @@ describe('StageCarousel info panel', () => {
     mount(8, { panel: <p>Panel text</p> })
     expect(document.querySelector('.stage-panel')).toBeNull()
   })
+
+  it.each([[210, 4], [120, 2], [50, 0]])('shows only whole preview rows: %ipx of room gives %i thumbnails', async (height, count) => {
+    stubMedia({ wide: true })
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const box = this.classList.contains('stage-previews-box')
+      return { width: box ? 300 : 0, height: box ? height : 0, top: 0, left: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON() {} } as DOMRect
+    })
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} })
+    try {
+      mount(8, { panel: <p>Panel text</p> })
+      await settle()
+      expect(document.querySelectorAll('.stage-panel .stage-preview')).toHaveLength(count)
+    } finally {
+      rect.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
 })
 
 describe('stage colour rules (CSS)', () => {

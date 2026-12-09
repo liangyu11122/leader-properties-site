@@ -150,7 +150,8 @@
 .stage-actions .btn-primary { background: var(--gold); color: var(--ink); }
 .stage-actions .btn-primary:hover { background: #f6d56b; }
 .stage-actions .btn-ghost { color: var(--white); border-color: rgba(255, 255, 255, 0.5); }
-.stage-previews { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; justify-items: start; }
+.stage-previews-box { flex: 1 1 0; min-height: 0; overflow: hidden; }
+.stage-previews { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; justify-items: start; align-content: start; }
 .stage-preview { width: 100%; aspect-ratio: 3 / 2; padding: 0; border: 0; border-radius: 3px; overflow: hidden; background: #101112; cursor: pointer; }
 .stage-preview img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0.88; transition: opacity 0.25s ease; }
 @media (hover: hover) { .stage-preview:hover img { opacity: 1; } }
