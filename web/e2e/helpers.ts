@@ -75,8 +75,10 @@ export interface PageProblems { overflow: string | null; consoleErrors: string[]
 export function watch(page: Page) {
   const consoleErrors: string[] = []
   const failedRequests: string[] = []
-  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()) })
-  page.on('pageerror', (e) => consoleErrors.push(`pageerror: ${e.message}`))
+  // WebKit reports a fetch that was aborted by a navigation as an "access control checks" error (same-origin here, so it is not CORS).
+  const webkitAbort = /due to access control checks/
+  page.on('console', (m) => { if (m.type() === 'error' && !webkitAbort.test(m.text())) consoleErrors.push(m.text()) })
+  page.on('pageerror', (e) => { if (!webkitAbort.test(e.message)) consoleErrors.push(`pageerror: ${e.message}`) })
   page.on('requestfailed', (r) => { if (!/net::ERR_ABORTED|NS_BINDING_ABORTED|cancelled/i.test(r.failure()?.errorText ?? '')) failedRequests.push(`${r.method()} ${r.url()} ${r.failure()?.errorText}`) })
   page.on('response', (r) => { if (r.status() >= 500 || (r.status() >= 400 && r.url().includes('/media/'))) failedRequests.push(`${r.status()} ${r.url()}`) })
   return {

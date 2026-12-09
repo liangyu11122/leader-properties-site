@@ -18,6 +18,11 @@ for (const width of [320, 390, 768, 1280]) {
     expect(brand.y).toBeGreaterThanOrEqual(n.y + n.height - 1)
     const pill = page.locator('.menu-pill')
     if (await pill.isVisible()) expect((await pill.boundingBox())!.y).toBeGreaterThanOrEqual(n.y + n.height - 1)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    expect(await page.evaluate(() => {
+      const de = document.documentElement
+      if (de.scrollWidth <= innerWidth) return null
+      return `scrollWidth ${de.scrollWidth} > ${innerWidth}; wide: ` + Array.from(document.querySelectorAll('body *')).filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
+        .slice(0, 8).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]}@${Math.round(e.getBoundingClientRect().right)}`).join(', ')
+    })).toBeNull()
   })
 }
