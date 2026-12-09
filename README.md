@@ -245,7 +245,13 @@ Caddy obtains and renews the certificate by itself once DNS points at the VPS. U
 
 ### Go live, step by step (owner's guide) — **untested until a real server exists**
 
-The code lives in a private GitHub repository. Every time the checks pass on `main`, GitHub builds the website into a Docker image and stores it privately (GitHub Container Registry). `.github/workflows/deploy.yml` can then copy it to your server automatically. The CI workflow does run the image and Caddy configuration on GitHub's machines; the deploy to a real server has not been run yet.
+The code lives in a **public** GitHub repository: everyone can read it and its full history. So never commit passwords, keys, real Reapit feed files (their root element carries the FTP credentials) or customer data; secrets live only in environment variables, user-secrets or the server's `.env`. Every time the checks pass on `main`, GitHub builds the website into a Docker image and stores it in GitHub Container Registry. That image is a separate package and stays **private** (an anonymous pull is refused); the deploy workflow's own `GITHUB_TOKEN` can still pull it. `.github/workflows/deploy.yml` can then copy it to your server automatically. The CI workflow does run the image and Caddy configuration on GitHub's machines; the deploy to a real server has not been run yet.
+
+**What is public (in the repository and its history):**
+
+* Agency staff names, photos and business contact details, and the sample listing photos (`sample-feed/`, `appsettings.json`).
+* The SFTP host name (in `appsettings.json`); the SFTP username and password are **not** in the repository.
+* The end-to-end tests use a throwaway admin password (`web/e2e/helpers.ts`, `web/e2e/start-api.mjs`). It exists only for the temporary test server: never reuse it for the real admin account.
 
 1. **Rent a small Linux server** (Ubuntu 24.04, 1-2 GB RAM, ideally in Sydney) from any provider. Write down its IP address.
 2. **Buy or pick a domain** and add a DNS "A" record for the website name pointing at the server's IP.
