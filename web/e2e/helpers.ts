@@ -57,8 +57,8 @@ export async function signIn(page: Page) {
   await expect(page.getByRole('link', { name: 'Admin' }).first()).toBeVisible()
   // Signing in lands on /admin, whose status panels start fetching right away. Let them finish: a test that navigates away
   // mid-flight makes WebKit log the cancelled fetches as page errors ("... due to access control checks") - a test race, not an app fault.
-  await page.waitForLoadState('networkidle')
-}
+  // Bounded: it is a settling aid, not an assertion, and a slow runner must not burn the whole test timeout here.
+  await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
 
 /** Scrolls top to bottom so lazy images load, then returns to the top. */
 export async function scrollThrough(page: Page) {

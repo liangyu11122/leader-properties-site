@@ -22,15 +22,17 @@ const slotImg = (off: number) => `.stage-slot[data-off="${off}"] img`
 /** The layout moves while photos load and while the row slides; wait until the stage has stopped moving. */
 async function settled(page: Page) {
   let last = ''
+  let same = 0
+  // Three identical readings in a row (about 750ms, longer than the 700ms slide): a stalled runner can repeat a reading mid-transition.
   await expect.poll(async () => {
     const now = await page.locator('.stage-slot').evaluateAll((l) => l.map((s) => {
       const r = s.querySelector('.stage-frame')!.getBoundingClientRect()
       return `${s.getAttribute('data-off')}:${Math.round(r.left)},${Math.round(r.width)}`
     }).join('|'))
-    const same = now === last
+    same = now === last ? same + 1 : 0
     last = now
-    return same
-  }, { message: 'stage stops moving', intervals: [250, 250, 250, 250, 250, 250, 250, 250, 250, 250] }).toBe(true)
+    return same >= 3
+  }, { message: 'stage stops moving', intervals: [250], timeout: 20_000 }).toBe(true)
 }
 
 /** Waits until the centre and both neighbours are on screen and decoded (which also arms the auto-advance timer). */
