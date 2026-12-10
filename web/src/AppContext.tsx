@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import { api } from './api'
+import { Link } from 'react-router-dom'
+import { applyUrl } from './util'
 
-interface EnquiryTarget { kind: 'property' | 'agent'; id?: string; label?: string }
+interface EnquiryTarget { kind: 'property' | 'agent'; id?: string; label?: string; applyTo?: number }
 
 interface Ctx {
   openEnquiry: (t: EnquiryTarget) => void
@@ -109,6 +111,12 @@ function EnquiryModal({ target, onClose }: { target: EnquiryTarget | null; onClo
         <form className="contact-form modal-form" onSubmit={submit}>
           <h2>Email Agent</h2>
           {target?.label && <p className="address">{target.label}</p>}
+          {target?.applyTo != null && (
+            <p className="modal-apply">
+              <span>Applying to rent?</span>
+              <Link className="btn btn-primary" to={applyUrl(target.applyTo)} onClick={() => ref.current?.close()}>Apply online</Link>
+            </p>
+          )}
           <div className="two-col">
             <label><span>First Name</span><input name="firstname" required autoComplete="given-name" /></label>
             <label><span>Last Name</span><input name="lastname" required autoComplete="family-name" /></label>

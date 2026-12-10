@@ -28,7 +28,7 @@ public class SettingSecrets(IDataProtectionProvider provider)
 public record StoredMailSettings(
     string Mode, string Host, int Port, string Security, string Username,
     string FromAddress, string FromName, string DefaultTo, string? Cc, string? RedirectAllTo,
-    bool SendApplicantConfirmation, string? PasswordProtected);
+    bool SendApplicantConfirmation, string? PasswordProtected, bool SendEnquirerConfirmation = false);
 
 /// <summary>
 /// Settings saved in the database override configuration/environment values and apply to the next email without a restart:
@@ -93,6 +93,7 @@ public class MailSettingsStore(IServiceScopeFactory scopes, SettingSecrets secre
         o.Cc = m.Cc;
         o.RedirectAllTo = m.RedirectAllTo;
         o.SendApplicantConfirmation = m.SendApplicantConfirmation;
+        o.SendEnquirerConfirmation = m.SendEnquirerConfirmation;
         o.Smtp.Host = m.Host;
         o.Smtp.Port = m.Port;
         o.Smtp.Security = m.Security;

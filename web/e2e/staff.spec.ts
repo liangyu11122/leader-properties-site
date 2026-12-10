@@ -75,9 +75,21 @@ test.describe('staff accounts and roles', () => {
       await expect(bar).toContainText(`Hello ${admin.name}`)
       await expect(bar.getByText('Admin', { exact: true })).toBeVisible()
       await expect(bar.getByRole('link', { name: 'Settings' })).toBeVisible()
-      await expect(bar.getByRole('link', { name: 'Change password' })).toBeVisible()
+      await expect(bar.getByRole('link', { name: 'Change password' })).toHaveCount(0)
       await expect(bar.getByRole('button', { name: 'Log out' })).toBeVisible()
       await expect(page).toHaveURL(/\/admin$/)
+
+      // Settings on the left; Hello, the role badge and Log out on the right. On the narrowest phone the two groups may stack, never overflow.
+      const settings = (await bar.getByRole('link', { name: /^Settings/ }).boundingBox())!
+      const hello = (await bar.getByText(`Hello ${admin.name}`).boundingBox())!
+      const logout = (await bar.getByRole('button', { name: 'Log out' }).boundingBox())!
+      const stacked = settings.y + settings.height <= hello.y + 0.5
+      if (stacked) expect(size.width).toBeLessThan(390)
+      else expect(settings.x + settings.width).toBeLessThanOrEqual(hello.x + 0.5)
+      expect(hello.x + hello.width).toBeLessThanOrEqual(logout.x + 0.5)
+      expect(Math.abs((hello.y + hello.height / 2) - (logout.y + logout.height / 2))).toBeLessThan(logout.height / 2)
+      expect(logout.x + logout.width).toBeLessThanOrEqual(size.width + 0.5)
+      expect((await bar.boundingBox())!.height).toBeLessThan(logout.height * 2 + 16)
 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       expect(overflow).toBeLessThanOrEqual(0)
@@ -93,6 +105,13 @@ test.describe('staff accounts and roles', () => {
       await expect(bar).toContainText(`Hello ${agent.name}`)
       await expect(bar.getByText('Agent', { exact: true })).toBeVisible()
       await expect(bar.getByRole('link', { name: 'Settings' })).toHaveCount(0)
+      await expect(bar.getByRole('link', { name: 'Change password' })).toHaveCount(0)
+      await expect(bar.getByRole('link')).toHaveCount(0)
+      const hello = (await bar.getByText(`Hello ${agent.name}`).boundingBox())!
+      const logout = (await bar.getByRole('button', { name: 'Log out' }).boundingBox())!
+      expect(hello.x + hello.width).toBeLessThanOrEqual(logout.x + 0.5)
+      expect(logout.x + logout.width).toBeLessThanOrEqual(size.width + 0.5)
+      expect((await bar.boundingBox())!.height).toBeLessThan(logout.height * 2 + 16)
       await expect(bar.getByRole('button', { name: 'Log out' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Sync now' })).toBeVisible()
 
@@ -271,6 +290,29 @@ test.describe('staff accounts and roles', () => {
     await page.goto('/')
     await expect(page).toHaveURL(/\/$/)
     await expect(page.getByRole('region', { name: 'Staff session' })).toContainText('Hello Cy Newhire')
+  })
+
+  test('admin is told when mail is only saved as files (staff bar marker and Settings banner)', async ({ page }) => {
+    await signInAs(page, admin.email)
+    const bar = page.getByRole('region', { name: 'Staff session' })
+    await expect(bar.getByTestId('mail-warning')).toBeVisible()
+    await bar.getByRole('link', { name: /^Settings/ }).click()
+    const banner = page.getByTestId('mail-banner')
+    await expect(banner).toBeVisible()
+    await expect(banner).toContainText(/not being sent|NOT being sent/i)
+    await expect(page.getByTestId('mail-routing')).toContainText(/listing.s agent/i)
+    await expect(page.getByTestId('mail-routing')).toContainText(/Reply-To/i)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow).toBeLessThanOrEqual(0)
+    // the delivery endpoint is admin-only
+    expect((await page.request.get('/api/admin/mail/delivery')).status()).toBe(200)
+  })
+
+  test('an agent has no delivery warning and cannot read mail delivery', async ({ page }) => {
+    await signInAs(page, agent.email)
+    await expect(page.getByRole('region', { name: 'Staff session' })).toContainText(`Hello ${agent.name}`)
+    await expect(page.getByTestId('mail-warning')).toHaveCount(0)
+    expect((await page.request.get('/api/admin/mail/delivery')).status()).toBe(403)
   })
 
   test('the setup page is closed once an administrator exists', async ({ page }) => {

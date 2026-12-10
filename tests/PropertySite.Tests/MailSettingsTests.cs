@@ -95,11 +95,11 @@ public class MailSettingsTests : IDisposable
         return (c, (await change.Content.ReadFromJsonAsync<Me>(Json))!);
     }
 
-    private static object Settings(FakeSmtpServer smtp, string security = "None", string mode = "Smtp", string? password = SmtpPassword, string? redirect = null) => new
+    private static object Settings(FakeSmtpServer smtp, string security = "None", string mode = "Smtp", string? password = SmtpPassword, string? redirect = null, bool enquirerCopy = false) => new
     {
         mode, host = "127.0.0.1", port = smtp.Port, security, username = SmtpUser, password,
         fromAddress = "noreply@example.test", fromName = "Example Agency", defaultTo = "reception@example.test",
-        cc = "", redirectAllTo = redirect ?? "", sendApplicantConfirmation = true
+        cc = "", redirectAllTo = redirect ?? "", sendApplicantConfirmation = true, sendEnquirerConfirmation = enquirerCopy
     };
 
     private sealed class Monitor(MailOptions o) : IOptionsMonitor<MailOptions>
@@ -404,6 +404,117 @@ public class MailSettingsTests : IDisposable
         Assert.DoesNotContain(all.Skip(2), m => m.To.Contains("ann.agent@example.test") || m.To.Contains("other.applicant@example.test"));
         Assert.DoesNotContain(SmtpPassword, string.Join('\n', _logs.Messages));
     }
+
+    private static object Enquiry(string email, string message = "Is the unit still available? Private note 4711.") =>
+        new { kind = "property", propertyId = "R-SMTP", firstName = "Pat", lastName = "Buyer", email, message };
+
+    [Fact]
+    public async Task The_delivery_status_tells_admins_when_email_is_not_really_being_sent()
+    {
+        var f = NewFactory();
+        using var smtp = StartSmtp();
+        var (admin, me) = await StaffAsync(f, "Admin", "admin@example.test");
+        var (agent, _) = await StaffAsync(f, "Agent", "agent@example.test");
+        await SeedRentalAsync(f);
+
+        // Only administrators see it; guests and agents do not.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await f.CreateClient().GetAsync("/api/admin/mail/delivery")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await agent.GetAsync("/api/admin/mail/delivery")).StatusCode);
+
+        // Pickup mode (the default here and on a fresh Fly machine): visitors' enquiries are only saved as files.
+        Assert.Equal(HttpStatusCode.Accepted, (await f.CreateClient().PostAsJsonAsync("/api/enquiries", Enquiry("pat@example.test"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await f.CreateClient().PostAsJsonAsync("/api/enquiries", Enquiry("pat2@example.test"))).StatusCode);
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        JsonElement d;
+        do { d = await admin.GetFromJsonAsync<JsonElement>("/api/admin/mail/delivery"); if (d.GetProperty("unsent").GetInt32() >= 2) break; await Task.Delay(200); }
+        while (DateTime.UtcNow < deadline);
+        Assert.False(d.GetProperty("ok").GetBoolean());
+        Assert.Equal(2, d.GetProperty("unsent").GetInt32());
+        Assert.Contains(d.GetProperty("problems").EnumerateArray(), p => p.GetString()!.Contains("Pickup") && p.GetString()!.Contains("NOT being sent"));
+
+        // Real SMTP with everything filled in: no warning.
+        Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Req(HttpMethod.Put, "/api/admin/settings/mail", me.CsrfToken, Settings(smtp)))).StatusCode);
+        d = await admin.GetFromJsonAsync<JsonElement>("/api/admin/mail/delivery");
+        Assert.True(d.GetProperty("ok").GetBoolean(), d.ToString());
+        Assert.Empty(d.GetProperty("problems").EnumerateArray());
+        var view = await admin.GetFromJsonAsync<JsonElement>("/api/admin/settings/mail");
+        Assert.True(view.GetProperty("delivery").GetProperty("ok").GetBoolean());
+
+        // Incomplete SMTP and test redirect are called out too, and no secret appears.
+        await admin.SendAsync(Req(HttpMethod.Put, "/api/admin/settings/mail", me.CsrfToken, Settings(smtp, redirect: "qa@example.test", password: null)));
+        var redirected = await admin.GetFromJsonAsync<JsonElement>("/api/admin/mail/delivery");
+        Assert.False(redirected.GetProperty("ok").GetBoolean());
+        Assert.Contains(redirected.GetProperty("problems").EnumerateArray(), p => p.GetString()!.Contains("Test mode"));
+        Assert.DoesNotContain(SmtpPassword, redirected.ToString());
+    }
+
+    [Fact]
+    public async Task A_failed_send_shows_up_in_the_delivery_status_with_the_error_and_no_password()
+    {
+        var f = NewFactory();
+        using var smtp = StartSmtp(password: "a-different-password");
+        var (admin, me) = await StaffAsync(f, "Admin", "admin@example.test");
+        await SeedRentalAsync(f);
+
+        // The server rejects the saved password, so the message cannot be delivered.
+        Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Req(HttpMethod.Put, "/api/admin/settings/mail", me.CsrfToken, Settings(smtp)))).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await f.CreateClient().PostAsJsonAsync("/api/enquiries", Enquiry("pat@example.test"))).StatusCode);
+
+        var deadline = DateTime.UtcNow.AddSeconds(40);
+        JsonElement d;
+        do { d = await admin.GetFromJsonAsync<JsonElement>("/api/admin/mail/delivery"); if (d.GetProperty("lastError").ValueKind == JsonValueKind.String) break; await Task.Delay(300); }
+        while (DateTime.UtcNow < deadline);
+        Assert.False(d.GetProperty("ok").GetBoolean());
+        Assert.Equal(JsonValueKind.String, d.GetProperty("lastError").ValueKind);
+        Assert.True(d.GetProperty("unsent").GetInt32() >= 1);
+        Assert.Contains(d.GetProperty("problems").EnumerateArray(), p => p.GetString()!.Contains("last send failed"));
+        Assert.DoesNotContain(SmtpPassword, d.ToString());
+    }
+
+    [Fact]
+    public async Task The_enquirer_confirmation_is_off_by_default_generic_and_throttled()
+    {
+        var f = NewFactory();
+        using var smtp = StartSmtp();
+        var (admin, me) = await StaffAsync(f, "Admin", "admin@example.test");
+        await SeedRentalAsync(f);
+        var visitor = f.CreateClient();
+
+        async Task<List<string>> Kinds()
+        {
+            using var scope = f.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<AppDbContext>().OutboxMessages.AsNoTracking().OrderBy(m => m.Id).Select(m => m.Kind).ToListAsync();
+        }
+
+        // Off by default: only the message to the listing agent.
+        Assert.Equal(HttpStatusCode.Accepted, (await visitor.PostAsJsonAsync("/api/enquiries", Enquiry("pat@example.test", "first one"))).StatusCode);
+        Assert.Equal(["enquiry"], await Kinds());
+
+        // Switch it on in Settings (it is part of the saved settings and shown back).
+        var saved = await admin.SendAsync(Req(HttpMethod.Put, "/api/admin/settings/mail", me.CsrfToken, Settings(smtp, enquirerCopy: true)));
+        Assert.True((await saved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("sendEnquirerConfirmation").GetBoolean());
+
+        Assert.Equal(HttpStatusCode.Accepted, (await visitor.PostAsJsonAsync("/api/enquiries", Enquiry("pat@example.test"))).StatusCode);
+        var deadline = DateTime.UtcNow.AddSeconds(40);
+        while (!smtp.Messages.Any(m => m.To.Contains("pat@example.test")) && DateTime.UtcNow < deadline) await Task.Delay(200);
+        var mail = smtp.Messages;
+        var copy = Assert.Single(mail, m => m.To.Contains("pat@example.test"));
+        // Generic text: the visitor's own message is not echoed back to an address a stranger could have typed.
+        Assert.DoesNotContain("4711", copy.Raw);
+        Assert.Contains("thanks for your enquiry", copy.Raw);
+        var toAgent = Assert.Single(mail, m => m.To.Contains("ann.agent@example.test") && m.Raw.Contains("4711"));
+        Assert.Contains("pat@example.test", toAgent.Raw);
+
+        // Throttled per address: a third request for the same address gets no further copy, nor does a case variant.
+        await visitor.PostAsJsonAsync("/api/enquiries", Enquiry("pat@example.test"));
+        await visitor.PostAsJsonAsync("/api/enquiries", Enquiry("PAT@example.test"));
+        await visitor.PostAsJsonAsync("/api/enquiries", Enquiry("PAT@example.test"));
+        var kinds = await Kinds();
+        Assert.Equal(EnquiriesLimit, kinds.Count(k => k == "enquiry-confirmation"));
+        Assert.Equal(5, kinds.Count(k => k == "enquiry"));
+    }
+
+    private const int EnquiriesLimit = PropertySite.Api.Controllers.EnquiriesController.MaxConfirmationsPerAddressPerHour;
 
     private static async Task<int> SeedRentalAsync(WebApplicationFactory<Program> f)
     {

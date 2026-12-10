@@ -54,10 +54,29 @@ public class EnquiriesController(AppDbContext db, OutboxService outbox, IOptions
         }
         var mt = MailTemplates.Enquiry(enquiry, address, null, agentName);
         outbox.Add("enquiry", null, to, mt.subject, mt.text, mt.html, replyTo: enquiry.Email, replyToName: $"{enquiry.FirstName} {enquiry.LastName}".Trim(), cc: m.Cc);
+        if (m.SendEnquirerConfirmation && await MayConfirmAsync(enquiry.Email, ct))
+        {
+            var c = MailTemplates.EnquiryConfirmation(enquiry, address);
+            outbox.Add("enquiry-confirmation", null, enquiry.Email, c.subject, c.text, c.html);
+        }
         await db.SaveChangesAsync(ct);
         log.LogInformation("New {Kind} enquiry from {Email}", kind, r.Email);
         return Accepted(new { ok = true });
     }
+
+    /// <summary>The confirmation goes to an address a stranger typed, so it is throttled: a few per address and a cap per hour overall.</summary>
+    private async Task<bool> MayConfirmAsync(string email, CancellationToken ct)
+    {
+        if (!MimeKit.MailboxAddress.TryParse(email, out var parsed) || !parsed.Address.Contains('@')) return false;
+        var since = DateTime.UtcNow.AddHours(-1);
+        var recent = db.OutboxMessages.Where(x => x.Kind == "enquiry-confirmation" && x.CreatedUtc >= since);
+        if (await recent.CountAsync(ct) >= MaxConfirmationsPerHour) return false;
+        var lower = email.Trim().ToLowerInvariant();
+        return await recent.CountAsync(x => x.To.ToLower() == lower, ct) < MaxConfirmationsPerAddressPerHour;
+    }
+
+    public const int MaxConfirmationsPerHour = 60;
+    public const int MaxConfirmationsPerAddressPerHour = 2;
 }
 
 [ApiController]

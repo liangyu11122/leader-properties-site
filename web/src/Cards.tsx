@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { PropertySummary, TeamMember } from './api'
 import { useApp } from './AppContext'
 import { PageHero } from './PageHero'
-import { formatDay, formatPhone, formatRange, initials, propertyUrl, statusLabel, telHref } from './util'
+import { applyUrl, canApply, formatDay, formatPhone, formatRange, initials, propertyUrl, statusLabel, telHref } from './util'
 
 export function FeatureRow({ p }: { p: Pick<PropertySummary, 'bedrooms' | 'bathrooms' | 'carSpaces'> }) {
   return (
@@ -36,9 +36,10 @@ export function PropertyCard({ p }: { p: PropertySummary }) {
           <p className="inspection-chip">Open {formatDay(p.nextInspectionStart)}, {formatRange(p.nextInspectionStart, p.nextInspectionEnd ?? p.nextInspectionStart)}</p>
         )}
       </div>
-      <div className="property-actions">
+      <div className={`property-actions${canApply(p) ? ' has-apply' : ''}`}>
         <button type="button" onClick={() => toggleFavourite(String(p.externalId))}>{isFavourite(p.externalId) ? 'Saved' : 'Favourite'}</button>
-        <button type="button" onClick={() => openEnquiry({ kind: 'property', id: p.externalId, label: p.fullAddress })}>Email</button>
+        <button type="button" onClick={() => openEnquiry({ kind: 'property', id: p.externalId, label: p.fullAddress, applyTo: canApply(p) ? p.id : undefined })}>Email</button>
+        {canApply(p) && <Link to={applyUrl(p.id)}>Apply</Link>}
       </div>
     </article>
   )

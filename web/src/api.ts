@@ -110,12 +110,18 @@ export interface MailStatus {
   applications: { id: number; reference: string; propertyAddress: string; fullName: string; createdUtc: string }[]
 }
 
+export interface MailDelivery {
+  ok: boolean; mode: string; problems: string[]; unsent: number; pending: number; failed: number; savedAsFiles: number
+  lastError: string | null; lastErrorUtc: string | null
+}
+
 export interface MailSettings {
   mode: 'Smtp' | 'Pickup' | 'Off'
   host: string; port: number; security: 'StartTls' | 'SslOnConnect' | 'None'; username: string
   passwordSet: boolean; passwordNeedsReentry: boolean
   fromAddress: string; fromName: string; defaultTo: string; cc: string | null; redirectAllTo: string | null
-  sendApplicantConfirmation: boolean
+  sendApplicantConfirmation: boolean; sendEnquirerConfirmation: boolean
+  delivery: MailDelivery
   source: 'configuration' | 'settings'; updatedUtc: string | null; updatedBy: string | null
   testRecipient: string | null
   warnings: string[]
@@ -124,7 +130,7 @@ export interface MailSettings {
 export interface MailSettingsInput {
   mode: string; host: string; port: number; security: string; username: string
   password?: string | null; clearPassword?: boolean
-  fromAddress: string; fromName: string; defaultTo: string; cc: string; redirectAllTo: string; sendApplicantConfirmation: boolean
+  fromAddress: string; fromName: string; defaultTo: string; cc: string; redirectAllTo: string; sendApplicantConfirmation: boolean; sendEnquirerConfirmation: boolean
 }
 export interface MailTestResult { ok: boolean; mode: string; to: string[]; redirected: boolean; detail: string | null; error: string | null; note: string | null }
 
@@ -289,6 +295,7 @@ export const api = {
     request<{ ok: boolean }>('/api/enquiries', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   apply: (propertyId: number, form: FormData) => request<{ reference: string }>(`/api/properties/${propertyId}/applications`, { method: 'POST', body: form }),
   mailStatus: () => request<MailStatus>('/api/admin/mail'),
+  mailDelivery: () => request<MailDelivery>('/api/admin/mail/delivery'),
   mailTest: (to?: string) => request<{ status: string; lastError: string | null }>('/api/admin/mail/test', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken }, body: JSON.stringify({ to }) }),
   mailRetry: () => request<{ retried: number }>('/api/admin/mail/retry-failed', { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken } }),
   mailSettings: () => request<MailSettings>('/api/admin/settings/mail'),

@@ -27,6 +27,7 @@ public class MailSettingsRequest
     public string? Cc { get; set; }
     public string? RedirectAllTo { get; set; }
     public bool SendApplicantConfirmation { get; set; }
+    public bool SendEnquirerConfirmation { get; set; }
 }
 
 /// <summary>Email settings. Administrators signed in as a person only (the machine X-Admin-Key is not accepted).</summary>
@@ -64,6 +65,8 @@ public class AdminMailSettingsController(AppDbContext db, MailSettingsStore stor
             cc = o.Cc,
             redirectAllTo = o.RedirectAllTo,
             sendApplicantConfirmation = o.SendApplicantConfirmation,
+            sendEnquirerConfirmation = o.SendEnquirerConfirmation,
+            delivery = await MailDelivery.AssessAsync(db, o, s.PasswordLost, ct),
             source = s.Stored == null ? "configuration" : "settings",
             updatedUtc = s.UpdatedUtc,
             updatedBy = s.UpdatedBy,
@@ -122,12 +125,13 @@ public class AdminMailSettingsController(AppDbContext db, MailSettingsStore stor
         Diff("fromAddress", before.FromAddress, from); Diff("fromName", before.FromName, fromName); Diff("defaultTo", before.DefaultTo, defaultTo);
         Diff("cc", before.Cc, cc); Diff("redirectAllTo", before.RedirectAllTo, redirect);
         if (before.SendApplicantConfirmation != body.SendApplicantConfirmation) changed.Add("sendApplicantConfirmation");
+        if (before.SendEnquirerConfirmation != body.SendEnquirerConfirmation) changed.Add("sendEnquirerConfirmation");
         if (body.ClearPassword) changed.Add("password cleared");
         else if (!string.IsNullOrEmpty(body.Password)) changed.Add("password changed");
 
         var actor = AuthRoles.Actor(User);
         var values = new StoredMailSettings(mode!, host, port, security!, username, from, fromName, defaultTo,
-            cc.Length == 0 ? null : cc, redirect.Length == 0 ? null : redirect, body.SendApplicantConfirmation, null);
+            cc.Length == 0 ? null : cc, redirect.Length == 0 ? null : redirect, body.SendApplicantConfirmation, null, body.SendEnquirerConfirmation);
         await store.SaveAsync(db, values, body.ClearPassword ? null : body.Password, body.ClearPassword, actor, ct);
 
         db.AuditEntries.Add(new AuditEntry { Actor = actor, Action = "mail.settings", Target = "email", Detail = changed.Count == 0 ? "saved without changes" : "changed: " + string.Join(", ", changed) });

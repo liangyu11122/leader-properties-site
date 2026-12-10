@@ -5,7 +5,7 @@ import { ErrorMsg, FeatureRow, Loading, NotFound } from './Cards'
 import { PageHero } from './PageHero'
 import { StageCarousel } from './StageCarousel'
 import { WhatsAround } from './WhatsAround'
-import { describeBlocks, formatLongDate, formatPhone, formatRange, icsDataUrl, isAvailableNow, money, statusLabel, telHref, useAsync } from './util'
+import { applyUrl, canApply, describeBlocks, formatLongDate, formatPhone, formatRange, icsDataUrl, isAvailableNow, money, statusLabel, telHref, useAsync } from './util'
 
 export function PropertyDetailPage() {
   const { id = '' } = useParams()
@@ -23,7 +23,8 @@ export function PropertyDetailPage() {
   const mapQuery = encodeURIComponent(p.fullAddress)
   const next = p.inspections[0]
   const title = p.headline || p.fullAddress
-  const canApply = p.listingType === 'rent' && p.status === 'current'
+  const canApplyHere = canApply(p)
+  const enquire = () => openEnquiry({ kind: 'property', id: p.externalId, label: p.fullAddress, applyTo: canApplyHere ? p.id : undefined })
   const back = p.status !== 'current' ? '/sold' : p.listingType === 'rent' ? '/rent' : '/buy'
   const callNumber = agent?.mobile || agent?.phone
   const hasInspections = p.status === 'current' && p.inspections.length > 0
@@ -37,8 +38,8 @@ export function PropertyDetailPage() {
         <p className="stage-next-open"><span>Next inspection</span><a href="#inspection-times">{formatLongDate(next.start)} · {formatRange(next.start, next.end)}</a></p>
       )}
       <div className="stage-actions">
-        {canApply && <Link className="btn btn-primary" to={`/property/${p.id}/apply`}>Apply for this property</Link>}
-        <button className={canApply ? 'btn btn-ghost' : 'btn btn-primary'} type="button" onClick={() => openEnquiry({ kind: 'property', id: p.externalId, label: p.fullAddress })}>Enquire</button>
+        {canApplyHere && <Link className="btn btn-primary" to={applyUrl(p.id)}>Apply for this property</Link>}
+        <button className={canApplyHere ? 'btn btn-ghost' : 'btn btn-primary'} type="button" onClick={enquire}>Enquire</button>
       </div>
     </>
   )
@@ -82,7 +83,7 @@ export function PropertyDetailPage() {
           {p.status === 'current' && (
             <section className="detail-block" id="inspection-times">
               <h2>Inspection times</h2>
-              {canApply && <p className="apply-cta"><Link className="btn btn-primary btn-apply" to={`/property/${p.id}/apply`}>Apply for this property</Link><span>Online application with document upload.</span></p>}
+              {canApplyHere && <p className="apply-cta"><Link className="btn btn-primary btn-apply" to={applyUrl(p.id)}>Apply for this property</Link><span>Online application with document upload.</span></p>}
               {p.inspections.length ? (
                 <ul className="inspection-list">
                   {p.inspections.map((i) => (
@@ -92,7 +93,7 @@ export function PropertyDetailPage() {
                     </li>
                   ))}
                 </ul>
-              ) : <p className="muted">No open homes scheduled. <button className="link-btn" type="button" onClick={() => openEnquiry({ kind: 'property', id: p.externalId, label: p.fullAddress })}>Ask about a private inspection</button>.</p>}
+              ) : <p className="muted">No open homes scheduled. <button className="link-btn" type="button" onClick={enquire}>Ask about a private inspection</button>.</p>}
               {p.auctionDateTime && <p className="auction"><strong>Auction:</strong> {formatLongDate(p.auctionDateTime)} {formatRange(p.auctionDateTime, p.auctionDateTime).split(' – ')[0]}</p>}
             </section>
           )}
@@ -139,15 +140,15 @@ export function PropertyDetailPage() {
             </>
           ) : <h3>Leader Properties</h3>}
           {next && p.status === 'current' && <p className="next-open">Next open: <strong>{formatLongDate(next.start)}</strong><br />{formatRange(next.start, next.end)}</p>}
-          {canApply && <Link className="btn btn-primary btn-apply" to={`/property/${p.id}/apply`}>Apply for this property</Link>}
-          <button className={canApply ? 'btn btn-ghost dark' : 'btn btn-primary'} type="button" onClick={() => openEnquiry({ kind: 'property', id: p.externalId, label: p.fullAddress })}>Email agent</button>
+          {canApplyHere && <Link className="btn btn-primary btn-apply" to={applyUrl(p.id)}>Apply for this property</Link>}
+          <button className={canApplyHere ? 'btn btn-ghost dark' : 'btn btn-primary'} type="button" onClick={enquire}>Email agent</button>
           <button className="btn btn-ghost dark" type="button" onClick={() => toggleFavourite(p.externalId)}>{isFavourite(p.externalId) ? 'Saved ✓' : 'Add favourite'}</button>
         </aside>
       </div>
       <div className="mobile-actions" role="group" aria-label="Quick actions">
         {callNumber && <a className="btn btn-ghost dark" href={telHref(callNumber)}>Call</a>}
-        <button className="btn btn-ghost dark" type="button" onClick={() => openEnquiry({ kind: 'property', id: p.externalId, label: p.fullAddress })}>Email</button>
-        {canApply ? <Link className="btn btn-primary" to={`/property/${p.id}/apply`}>Apply</Link>
+        <button className="btn btn-ghost dark" type="button" onClick={enquire}>Email</button>
+        {canApplyHere ? <Link className="btn btn-primary" to={applyUrl(p.id)}>Apply</Link>
           : hasInspections ? <a className="btn btn-primary" href="#inspection-times">Inspections</a> : null}
       </div>
     </div>

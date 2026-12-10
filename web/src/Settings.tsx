@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { api, ApiError, type MailSettings, type MailTestResult } from './api'
 import { useAuth } from './AuthContext'
+import { MAIL_STATUS_CHANGED } from './StaffBar'
 import { PageHero } from './PageHero'
 import { MailPanel, when } from './Pages'
 import { Field } from './SettingsField'
@@ -12,14 +13,14 @@ import { SuburbProfileSection } from './SettingsSuburbs'
 interface Form {
   mode: string; host: string; port: string; security: string; username: string
   password: string; clearPassword: boolean
-  fromAddress: string; fromName: string; defaultTo: string; cc: string; redirectAllTo: string; sendApplicantConfirmation: boolean
+  fromAddress: string; fromName: string; defaultTo: string; cc: string; redirectAllTo: string; sendApplicantConfirmation: boolean; sendEnquirerConfirmation: boolean
 }
 
 const toForm = (s: MailSettings): Form => ({
   mode: s.mode, host: s.host, port: String(s.port), security: s.security, username: s.username,
   password: '', clearPassword: false,
   fromAddress: s.fromAddress, fromName: s.fromName, defaultTo: s.defaultTo, cc: s.cc ?? '', redirectAllTo: s.redirectAllTo ?? '',
-  sendApplicantConfirmation: s.sendApplicantConfirmation,
+  sendApplicantConfirmation: s.sendApplicantConfirmation, sendEnquirerConfirmation: s.sendEnquirerConfirmation,
 })
 
 /** Admin-only: the SMTP server and the other email settings, with a real "send test email". */
@@ -53,10 +54,11 @@ function EmailSettings() {
         mode: form.mode, host: form.host, port: Number(form.port) || 0, security: form.security, username: form.username,
         password: form.password === '' ? null : form.password, clearPassword: form.clearPassword,
         fromAddress: form.fromAddress, fromName: form.fromName, defaultTo: form.defaultTo, cc: form.cc, redirectAllTo: form.redirectAllTo,
-        sendApplicantConfirmation: form.sendApplicantConfirmation,
+        sendApplicantConfirmation: form.sendApplicantConfirmation, sendEnquirerConfirmation: form.sendEnquirerConfirmation,
       })
       setSaved(s); setForm(toForm(s)); setTestResult(undefined)
       setMessage('Saved. The next email uses these settings.')
+      window.dispatchEvent(new Event(MAIL_STATUS_CHANGED))
     } catch (err) {
       setFailure((err as Error).message)
       if (err instanceof ApiError && err.fields) setErrors(err.fields)
@@ -67,7 +69,13 @@ function EmailSettings() {
     setTestBusy(true); setTestResult(undefined); setFailure('')
     try { setTestResult(await api.sendTestEmail(testTo.trim() || undefined)) } catch (err) { setFailure((err as Error).message) } finally {
       setTestBusy(false); setOutboxKey((k) => k + 1)
+      refreshDelivery()
     }
+  }
+
+  function refreshDelivery() {
+    api.mailSettings().then((s) => setSaved((cur) => (cur ? { ...cur, delivery: s.delivery, warnings: s.warnings } : s)), () => { /* keep what is shown */ })
+    window.dispatchEvent(new Event(MAIL_STATUS_CHANGED))
   }
 
   const dirty = JSON.stringify(form) !== JSON.stringify({ ...toForm(saved) })
@@ -80,11 +88,31 @@ function EmailSettings() {
           ? <>Saved settings are in use{saved.updatedBy ? <> (last changed by {saved.updatedBy}, {when(saved.updatedUtc)})</> : null}.</>
           : 'Showing the server configuration; saving here overrides it.'}
       </p>
+      {!saved.delivery.ok && (
+        <div className="mail-banner" role="alert" data-testid="mail-banner">
+          <strong>Email is not reaching people right now.</strong>
+          <ul>{saved.delivery.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+          {saved.delivery.unsent > 0 && (
+            <p>{saved.delivery.unsent} message{saved.delivery.unsent === 1 ? '' : 's'} {saved.delivery.mode === 'Pickup' ? 'saved as files on the server and never sent' : 'not yet sent'}
+              {saved.delivery.failed > 0 ? ` (${saved.delivery.failed} failed)` : ''}. Once SMTP works, use &ldquo;Retry failed&rdquo; in the outbox below for failed ones.</p>
+          )}
+        </div>
+      )}
       {saved.warnings.length > 0 && (
         <ul className="settings-warnings" role="status">
           {saved.warnings.map((w) => <li key={w}>{w}</li>)}
         </ul>
       )}
+      <div className="mail-routing" data-testid="mail-routing">
+        <h3>Where messages go</h3>
+        {saved.redirectAllTo
+          ? <p><strong>Test mode is on:</strong> every email goes only to <strong>{saved.redirectAllTo}</strong>, whatever the rules below say.</p>
+          : <ul>
+              <li><strong>Enquiries</strong> about a listing go to that listing&rsquo;s agent; other enquiries to the default recipient{saved.defaultTo ? <> ({saved.defaultTo})</> : null}. Reply-To is the person who enquired.</li>
+              <li><strong>Applications</strong> (with their documents) go to the listing&rsquo;s agent, else the default recipient. Reply-To is the applicant.</li>
+              <li>The person who enquired or applied only gets a copy if the confirmation switches below are on.</li>
+            </ul>}
+      </div>
 
       <form className="settings-form" onSubmit={save} noValidate>
         <div className="settings-grid">
@@ -146,6 +174,10 @@ function EmailSettings() {
         <label className="check-row">
           <input type="checkbox" checked={form.sendApplicantConfirmation} onChange={(e) => set('sendApplicantConfirmation', e.target.checked)} />
           Send applicants a confirmation email
+        </label>
+        <label className="check-row">
+          <input type="checkbox" checked={form.sendEnquirerConfirmation} onChange={(e) => set('sendEnquirerConfirmation', e.target.checked)} />
+          Send people who enquire a short confirmation copy
         </label>
 
         {failure && <p className="form-error" role="alert">{failure}</p>}

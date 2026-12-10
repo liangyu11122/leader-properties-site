@@ -208,6 +208,14 @@ public static class MailTemplates
         return ($"We received your application - {a.PropertyAddress}", t, h);
     }
 
+    public static (string subject, string text, string html) EnquiryConfirmation(Enquiry e, string? propertyAddress)
+    {
+        var about = propertyAddress != null ? $" about {propertyAddress}" : "";
+        var (t, h) = Table($"Hi {e.FirstName}, thanks for your enquiry{about}. We have passed it to the team and someone will be in touch.", [],
+            "This is an automatic confirmation. If you did not make this enquiry you can ignore this email.");
+        return (propertyAddress != null ? $"We received your enquiry - {propertyAddress}" : "We received your enquiry", t, h);
+    }
+
     public static (string subject, string text, string html) Test(string by) =>
         ("Leader Properties website - test email", $"This is a test email triggered by {by}.\nIf you can read this, outgoing email works.",
          $"<p>This is a test email triggered by {E(by)}.</p><p>If you can read this, outgoing email works.</p>");

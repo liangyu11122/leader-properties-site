@@ -35,6 +35,7 @@ public class AdminMailController(AppDbContext db, OutboxService outbox, OutboxDi
             defaultTo = m.DefaultTo,
             redirectAllTo = string.IsNullOrWhiteSpace(m.RedirectAllTo) ? null : Mask(m.RedirectAllTo),
             applicantConfirmation = m.SendApplicantConfirmation,
+            enquirerConfirmation = m.SendEnquirerConfirmation,
             pending = Count(OutboxStatus.Pending), sent = Count(OutboxStatus.Sent), failed = Count(OutboxStatus.Failed),
             messages = await db.OutboxMessages.OrderByDescending(x => x.Id).Take(20)
                 .Select(x => new { x.Id, x.Kind, x.RelatedReference, x.To, x.Subject, x.Status, x.Attempts, x.LastError, x.DeliveredVia, x.CreatedUtc, x.SentUtc }).ToListAsync(ct),
@@ -44,6 +45,11 @@ public class AdminMailController(AppDbContext db, OutboxService outbox, OutboxDi
                 .Select(x => new { x.Id, x.Reference, x.PropertyAddress, x.FullName, x.CreatedUtc }).ToListAsync(ct)
         };
     }
+
+    /// <summary>Is email really being delivered? Used by the staff bar's warning marker and the banner on Settings > Email. Never returns a secret.</summary>
+    [HttpGet("delivery")]
+    public async Task<MailDelivery.Status> Delivery([FromServices] MailSettingsStore store, CancellationToken ct) =>
+        await MailDelivery.AssessAsync(db, mail.CurrentValue, store.Current.PasswordLost, ct);
 
     [HttpPost("test")]
     public async Task<IActionResult> SendTest([FromBody] TestEmailRequest? body, CancellationToken ct)

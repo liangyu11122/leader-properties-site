@@ -220,6 +220,8 @@ public class MailOptions
     public string? RedirectAllTo { get; set; }
     /// <summary>Send the applicant a confirmation copy. Off by default.</summary>
     public bool SendApplicantConfirmation { get; set; }
+    /// <summary>Send the person who made an enquiry a short, generic confirmation copy. Off by default; throttled per address and per hour.</summary>
+    public bool SendEnquirerConfirmation { get; set; }
     /// <summary>Where queued attachments and pickup .eml files live. Empty = an 'outbox' folder inside the data folder (Storage:DataPath). Must NOT be inside the public /media/images folder.</summary>
     public string OutboxPath { get; set; } = "";
     public int MaxAttempts { get; set; } = 6;

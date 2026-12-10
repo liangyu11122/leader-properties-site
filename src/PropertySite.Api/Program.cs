@@ -176,6 +176,13 @@ using (var scope = app.Services.CreateScope())
     app.Services.GetRequiredService<FeedSettingsStore>().Load();
 }
 
+// `docker-entrypoint.sh create-staff EMAIL "Name" Admin|Agent` and `reset-staff-password EMAIL` print a one-time temporary password, then exit.
+if (StaffCli.IsCommand(args))
+{
+    Environment.ExitCode = await StaffCli.RunAsync(args, app.Services, Console.Out, Console.Error);
+    return;
+}
+
 if (!app.Environment.IsDevelopment())
 {
     var o = app.Services;

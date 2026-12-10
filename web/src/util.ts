@@ -22,6 +22,10 @@ export const formatLongDate = (s: string) =>
 
 export const propertyUrl = (p: Pick<PropertySummary, 'id' | 'slug'>) => `/property/${p.id}/${p.slug}`
 
+/** The one rule for who may apply online: current rentals only. Widening it (for example to sales) is a change here alone, plus the server check. */
+export const canApply = (p: Pick<PropertySummary, 'listingType' | 'status'>) => p.listingType === 'rent' && p.status === 'current'
+export const applyUrl = (id: number) => `/property/${id}/apply`
+
 export type DescriptionBlock =
   | { kind: 'p'; text: string }
   | { kind: 'heading'; text: string }

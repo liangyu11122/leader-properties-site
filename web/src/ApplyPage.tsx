@@ -128,7 +128,15 @@ export function ApplyPage() {
             <label><span>Anything else the agent should know?</span><textarea name="notes" rows={4} maxLength={4000} />{err('notes')}</label>
 
             <h2>Supporting documents</h2>
-            <p className="muted">ID, payslips, references, bank statements. PDF, JPG or PNG; up to {MAX_FILES} files, 10 MB each, 15 MB in total.</p>
+            <div className="attach-checklist" data-testid="attach-checklist">
+              <p><strong>What to attach</strong></p>
+              <ul>
+                <li><strong>Photo ID</strong> &ndash; driver licence or passport.</li>
+                <li><strong>Proof of income</strong> &ndash; recent payslips, an employment letter or bank statements.</li>
+                <li><strong>References</strong> &ndash; a previous landlord or agent, and an employer or personal referee.</li>
+              </ul>
+            </div>
+            <p className="muted">PDF, JPG or PNG; up to {MAX_FILES} files, 10 MB each, 15 MB in total. You can submit without them and send them later, but attaching them speeds up the review.</p>
             <div className="file-pick">
               <input ref={picker} className="visually-hidden" id="docs" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(e) => addFiles(e.target.files)} />
               <label htmlFor="docs" className="btn btn-ghost dark">Choose files…</label>
