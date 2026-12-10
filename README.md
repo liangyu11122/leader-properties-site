@@ -262,7 +262,7 @@ The site runs as one small machine on [Fly.io](https://fly.io) in Sydney, app `l
 | `Feed__Sftp__Username` | SFTP user |
 | `Feed__Sftp__Password` | SFTP password |
 
-Later, if needed: `Admin__PasswordHash` (staff login, see "Admin sign-in"), `Mail__Mode=Smtp` plus `Mail__Smtp__*` and `Mail__PublicSiteUrl` (without these, enquiry and application emails are only written to `/data/outbox`; they are not sent; use ports 587/465, Fly blocks port 25). Fly restarts the machine when secrets change.
+Later, if needed: `Admin__PasswordHash` (staff login, see "Admin sign-in"), `Mail__Mode=Smtp` plus `Mail__Smtp__*` (or enter them in Settings > Email; `Mail__PublicSiteUrl` is already set to the fly.dev address in `fly.toml`, change it there when a custom domain goes live) (without these, enquiry and application emails are only written to `/data/outbox`; they are not sent; use ports 587/465, Fly blocks port 25). Fly restarts the machine when secrets change.
 
 **One-time school data.** `fly ssh console -C "/app/docker-entrypoint.sh import-school-data"` downloads the catchment data into `/data` (run it through the entrypoint so the files belong to the app user).
 

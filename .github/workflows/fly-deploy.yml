@@ -43,6 +43,17 @@ jobs:
 
       - uses: superfly/flyctl-actions/setup-flyctl@master
 
+      # A BOM, CR/LF or stray spaces pasted into the secret break Fly's auth; clean it here (the token itself contains a space, so only the ends are trimmed).
+      - name: Normalise FLY_API_TOKEN
+        run: |
+          token="$(printf '%s' "$FLY_API_TOKEN" | LC_ALL=C sed 's/\xEF\xBB\xBF//g' | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          if [ -z "$token" ]; then
+            echo "::error::The FLY_API_TOKEN secret is empty. Create one with 'fly tokens create deploy -a leader-properties-site' and save it as the repository secret."
+            exit 1
+          fi
+          echo "::add-mask::$token"
+          echo "FLY_API_TOKEN=$token" >> "$GITHUB_ENV"
+
       - name: Deploy (remote build, one machine only)
         run: flyctl deploy --remote-only --ha=false --yes
 

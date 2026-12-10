@@ -28,6 +28,8 @@ swap_size_mb = 512
   ForwardedHeaders__ClientIpHeader = "Fly-Client-IP"
   # Fewer photos decoded at once keeps memory low on the 256 MB machine.
   Sync__ImageParallelism = "1"
+  # Links inside emails (e.g. the listing link in an application) point here instead of localhost.
+  Mail__PublicSiteUrl = "https://leader-properties-site.fly.dev"
 
 [[mounts]]
   source = "data"
